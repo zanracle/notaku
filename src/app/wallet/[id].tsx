@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams, useRouter , useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, View } from 'react-native';
+import { ActivityIndicator, Modal, View } from 'react-native';
 
 import { ExpenseRow } from '@/components/expense-row';
 import { WalletFormSheet } from '@/components/wallet-picker';
@@ -22,6 +22,7 @@ import { CategoryIcon } from '@/ui/category-icon';
 import { printReceipts, shareReceiptCsv, shareReceiptPdf } from '@/receipt/export';
 import type { ReceiptData } from '@/receipt/build';
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { colorForCategory, radii, space, useTheme } from '@/theme';
 import {
   AppButton,
@@ -65,7 +66,7 @@ export default function WalletDetailScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      load().catch((error) => Alert.alert('Gagal memuat', (error as Error).message));
+      load().catch((error) => showAlert('Gagal memuat', (error as Error).message));
     }, [load]),
   );
 
@@ -90,7 +91,7 @@ export default function WalletDetailScreen() {
       if (kind === 'pdf') await shareReceiptPdf(data, wallet?.name ?? 'Dompet');
       if (kind === 'print') await printReceipts(data);
     } catch (error) {
-      Alert.alert('Gagal', (error as Error).message);
+      showAlert('Gagal', (error as Error).message);
     } finally {
       setWorking(null);
     }

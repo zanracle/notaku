@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Modal, View } from 'react-native';
+import { Modal, View } from 'react-native';
 
 import { serializeCategories } from '@/lib/defaults';
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { radii, space, useTheme, walletColors } from '@/theme';
 import { AppButton, Card, Field, PressableScale, Screen, ScreenHeader, Txt } from '@/ui/components';
 import { CategoryIcon } from '@/ui/category-icon';
@@ -24,7 +25,7 @@ export default function CategoriesScreen() {
     const value = name.trim();
     if (!value) return;
     if (categoryDefs.some((item) => item.name.toLowerCase() === value.toLowerCase())) {
-      Alert.alert('Sudah ada', 'Gunakan nama lain.');
+      showAlert('Sudah ada', 'Gunakan nama lain.');
       return;
     }
     await set('categories', serializeCategories([...categoryDefs, { name: value, icon, color }]));
@@ -35,10 +36,10 @@ export default function CategoriesScreen() {
 
   const remove = (target: string) => {
     if (categoryDefs.length <= 1) {
-      Alert.alert('Minimal satu kategori', 'Sisakan minimal satu kategori.');
+      showAlert('Minimal satu kategori', 'Sisakan minimal satu kategori.');
       return;
     }
-    Alert.alert('Hapus kategori?', `Catatan lama dengan kategori "${target}" tetap ada.`, [
+    showAlert('Hapus kategori?', `Catatan lama dengan kategori "${target}" tetap ada.`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',

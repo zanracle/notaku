@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /**
  * Semua migrasi berurutan. Tambah entri baru di akhir; jangan ubah entri lama,
@@ -64,7 +64,6 @@ export const MIGRATIONS: string[][] = [
     `CREATE INDEX IF NOT EXISTS idx_ai_usage_at ON ai_usage(at);`,
   ],
   [
-    // Dompet menggantikan dinas. Tabel trips dibiarkan (tidak dipakai) agar data lama aman.
     `CREATE TABLE IF NOT EXISTS wallets (
       id TEXT PRIMARY KEY NOT NULL,
       name TEXT NOT NULL,
@@ -75,7 +74,6 @@ export const MIGRATIONS: string[][] = [
     );`,
     `INSERT OR IGNORE INTO wallets (id, name, color, budget, created_at, updated_at)
       SELECT id, name, '#0E7C5F', budget, created_at, updated_at FROM trips;`,
-    // expenses dibangun ulang: trip_id nullable tidak cukup, kolomnya NOT NULL dan ber-FK.
     `CREATE TABLE expenses_v2 (
       id TEXT PRIMARY KEY NOT NULL,
       wallet_id TEXT NOT NULL REFERENCES wallets(id),
@@ -145,5 +143,19 @@ export const MIGRATIONS: string[][] = [
     );`,
     `CREATE INDEX IF NOT EXISTS idx_budgets_wallet ON budgets(wallet_id);`,
     `CREATE INDEX IF NOT EXISTS idx_templates_wallet ON templates(wallet_id);`,
+  ],
+  [
+    `CREATE TABLE IF NOT EXISTS recurring (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      amount INTEGER NOT NULL,
+      category TEXT NOT NULL,
+      wallet_id TEXT NOT NULL REFERENCES wallets(id),
+      day_of_month INTEGER NOT NULL DEFAULT 1,
+      last_paid_month TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );`,
+    `CREATE INDEX IF NOT EXISTS idx_recurring_wallet ON recurring(wallet_id);`,
   ],
 ];

@@ -4,50 +4,58 @@ export type ThemeMode = 'light' | 'dark';
 
 const light = {
   mode: 'light' as ThemeMode,
-  bg: '#F7F2E8',
+  bg: '#F5F0E6',
+  bgDeep: '#ECE3D3',
   card: '#FFFFFF',
-  cardAlt: '#EFE8DA',
-  text: '#13201A',
-  textMuted: '#6D7B73',
-  border: '#E7DFD1',
+  cardAlt: '#EFE7D8',
+  text: '#101A16',
+  textMuted: '#6B7A72',
+  border: '#E3D9C8',
   primary: '#0E7C5F',
-  primaryDeep: '#0B3D31',
+  primaryDeep: '#07231C',
   onPrimary: '#FFFFFF',
-  accent: '#F0A83C',
-  accentSoft: '#FBEFD9',
-  mint: '#E3F1EA',
-  danger: '#C2410C',
+  accent: '#D98A45',
+  accentSoft: '#F8E8D5',
+  mint: '#DCEFE7',
+  danger: '#B5401F',
   dangerSoft: '#FBE4DC',
   success: '#0E7C5F',
-  successSoft: '#E3F1EA',
-  warning: '#B45309',
-  warningSoft: '#FBEFD9',
-  overlay: 'rgba(11,61,49,0.55)',
-  shadow: '0 10px 30px rgba(19,32,26,0.07)',
+  successSoft: '#DCEFE7',
+  warning: '#9A5B12',
+  warningSoft: '#F8E8D5',
+  overlay: 'rgba(6,20,16,0.55)',
+  shadow: '0 12px 28px rgba(10,26,20,0.10)',
+  gradientHero: ['#07231C', '#0E5C48'] as [string, string],
+  gradientAccent: ['#F0A86A', '#D9813C'] as [string, string],
+  glow: 'rgba(45,212,191,0.18)',
 };
 
 const dark: typeof light = {
   mode: 'dark',
-  bg: '#0F1512',
-  card: '#18211D',
-  cardAlt: '#202B26',
-  text: '#EFF4F0',
-  textMuted: '#9AA9A1',
-  border: '#29352F',
-  primary: '#3DDC97',
-  primaryDeep: '#0B3D31',
-  onPrimary: '#06231B',
-  accent: '#F5B855',
-  accentSoft: '#3A2E15',
-  mint: '#1B3A2F',
+  bg: '#07120F',
+  bgDeep: '#040C09',
+  card: '#0F1F1A',
+  cardAlt: '#162A23',
+  text: '#EDF4EF',
+  textMuted: '#8FA79C',
+  border: '#1E352C',
+  primary: '#2DD4BF',
+  primaryDeep: '#04100C',
+  onPrimary: '#052E26',
+  accent: '#E8A15C',
+  accentSoft: '#2A1D10',
+  mint: '#123B31',
   danger: '#F58B6B',
-  dangerSoft: '#3A2118',
-  success: '#3DDC97',
-  successSoft: '#1B3A2F',
-  warning: '#F5B855',
-  warningSoft: '#3A2E15',
-  overlay: 'rgba(0,0,0,0.65)',
-  shadow: '0 10px 30px rgba(0,0,0,0.35)',
+  dangerSoft: '#3A1B12',
+  success: '#2DD4BF',
+  successSoft: '#123B31',
+  warning: '#E8A15C',
+  warningSoft: '#2A1D10',
+  overlay: 'rgba(0,0,0,0.66)',
+  shadow: '0 14px 34px rgba(0,0,0,0.45)',
+  gradientHero: ['#04140F', '#0B4436'] as [string, string],
+  gradientAccent: ['#F2B37A', '#C9772F'] as [string, string],
+  glow: 'rgba(45,212,191,0.22)',
 };
 
 export type Theme = typeof light;
@@ -55,8 +63,8 @@ export type Theme = typeof light;
 export const radii = { sm: 10, md: 14, lg: 20, xl: 24, xxl: 28, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 36 };
 
-export const categoryColors = ['#F0A83C', '#E4572E', '#2F6FD0', '#0E7C5F', '#8B5CF6', '#0EA5A5'];
-export const walletColors = ['#E4572E', '#2F6FD0', '#0E7C5F', '#F0A83C', '#8B5CF6', '#0EA5A5'];
+export const categoryColors = ['#F0A83C', '#E4572E', '#4C8DF6', '#2DD4BF', '#A78BFA', '#22C7C7'];
+export const walletColors = ['#E4572E', '#4C8DF6', '#2DD4BF', '#E8A15C', '#A78BFA', '#22C7C7'];
 
 export function useTheme(): Theme {
   const scheme = useColorScheme();

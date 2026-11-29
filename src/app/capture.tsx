@@ -4,10 +4,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, View } from 'react-native';
 
 import { clearCaptureQueue, enqueueCapture, shiftCapture } from '@/lib/capture-queue';
 import { radii, space, useTheme } from '@/theme';
+import { showAlert } from '@/ui/dialog';
 import { AppButton, Screen, ScreenHeader, Txt } from '@/ui/components';
 
 export default function CaptureScreen() {
@@ -38,7 +39,7 @@ export default function CaptureScreen() {
       if (!photo?.uri) throw new Error('Foto kosong');
       addPhoto(photo.uri);
     } catch {
-      Alert.alert('Gagal memotret', 'Coba lagi, atau pilih foto dari galeri.');
+      showAlert('Gagal memotret', 'Coba lagi, atau pilih foto dari galeri.');
     } finally {
       setBusy(false);
     }
@@ -64,7 +65,7 @@ export default function CaptureScreen() {
       router.back();
       return;
     }
-    Alert.alert('Buang foto?', `${photos.length} foto belum diproses.`, [
+    showAlert('Buang foto?', `${photos.length} foto belum diproses.`, [
       { text: 'Batal', style: 'cancel' },
       { text: 'Buang', style: 'destructive', onPress: () => router.back() },
     ]);

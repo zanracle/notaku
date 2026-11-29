@@ -656,9 +656,7 @@ export async function monthlyTotals(months = 6, walletId?: string): Promise<Mont
   return out;
 }
 
-export type MerchantTotal = { merchant: string; total: number; count: number };
-
-export async function topMerchants(from: string, to: string, limit = 5): Promise<MerchantTotal[]> {
+export type MerchantTotal = { merchant: string; total: number; count: number };export async function topMerchants(from: string, to: string, limit = 5): Promise<MerchantTotal[]> {
   const db = await getDb();
   return db.getAllAsync<MerchantTotal>(
     `SELECT merchant, COALESCE(SUM(amount), 0) AS total, COUNT(*) AS count
@@ -667,6 +665,31 @@ export async function topMerchants(from: string, to: string, limit = 5): Promise
      GROUP BY merchant ORDER BY total DESC LIMIT ${Math.max(1, Math.floor(limit))}`,
     [from, to],
   );
+}
+
+/** Tren satu kategori untuk N bulan terakhir. */
+export async function categoryTrend(
+  category: string,
+  months = 6,
+  walletId?: string,
+): Promise<MonthTotal[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<MonthTotal>(
+    `SELECT substr(date, 1, 7) AS month, COALESCE(SUM(amount), 0) AS total
+     FROM expenses
+     WHERE deleted_at IS NULL AND category = ? ${walletId ? 'AND wallet_id = ?' : ''}
+     GROUP BY substr(date, 1, 7)`,
+    walletId ? [category, walletId] : [category],
+  );
+  const map = new Map(rows.map((row) => [row.month, row.total]));
+  const out: MonthTotal[] = [];
+  const today = new Date();
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    out.push({ month: key, total: map.get(key) ?? 0 });
+  }
+  return out;
 }
 
 export type MerchantMemory = {
@@ -709,6 +732,71 @@ export async function purgeOldDeleted(days = 30): Promise<number> {
   const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
   const result = await db.runAsync('DELETE FROM expenses WHERE deleted_at IS NOT NULL AND deleted_at < ?', [cutoff]);
   return result.changes;
+}
+
+/* -------------------------------- recurring ------------------------------- */
+
+export type Recurring = {
+  id: string;
+  name: string;
+  amount: number;
+  category: string;
+  walletId: string;
+  dayOfMonth: number;
+  lastPaidMonth: string | null;
+  active: number;
+  createdAt: string;
+};
+
+const RECURRING_COLUMNS = `id, name, amount, category, wallet_id AS walletId, day_of_month AS dayOfMonth,
+  last_paid_month AS lastPaidMonth, active, created_at AS createdAt`;
+
+export async function listRecurring(): Promise<Recurring[]> {
+  const db = await getDb();
+  return db.getAllAsync<Recurring>(
+    `SELECT ${RECURRING_COLUMNS} FROM recurring WHERE active = 1 ORDER BY day_of_month ASC`,
+  );
+}
+
+export async function createRecurring(input: {
+  name: string;
+  amount: number;
+  category: string;
+  walletId: string;
+  dayOfMonth: number;
+}): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO recurring (id, name, amount, category, wallet_id, day_of_month, last_paid_month, active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, NULL, 1, ?)`,
+    [newId('rec'), input.name.trim(), Math.round(input.amount), input.category, input.walletId, input.dayOfMonth, now()],
+  );
+}
+
+export async function deleteRecurring(id: string): Promise<void> {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM recurring WHERE id = ?', [id]);
+}
+
+/** Catat tagihan sebagai pengeluaran bulan ini. */
+export async function payRecurring(item: Recurring): Promise<void> {
+  await createExpense({
+    walletId: item.walletId,
+    merchant: item.name,
+    date: todayISO(),
+    amount: item.amount,
+    category: item.category,
+    source: 'manual',
+    note: 'Tagihan rutin',
+  });
+  const db = await getDb();
+  await db.runAsync('UPDATE recurring SET last_paid_month = ? WHERE id = ?', [todayISO().slice(0, 7), item.id]);
+}
+
+/** Tagihan yang belum dibayar bulan ini. */
+export function dueRecurring(items: Recurring[]): Recurring[] {
+  const month = todayISO().slice(0, 7);
+  return items.filter((item) => item.lastPaidMonth !== month);
 }
 
 /* --------------------------------- demo data ------------------------------ */

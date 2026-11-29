@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { WalletFormSheet } from '@/components/wallet-picker';
 import { deleteWallet, listWallets, totals, type Wallet } from '@/db/queries';
 import { formatRupiah } from '@/lib/money';
 import { radii, space, useTheme } from '@/theme';
+import { showAlert } from '@/ui/dialog';
 import {
   AppButton,
   Card,
@@ -44,7 +45,7 @@ export default function WalletsScreen() {
   );
 
   const remove = (wallet: Wallet) => {
-    Alert.alert('Hapus dompet?', `"${wallet.name}" hanya bisa dihapus kalau tidak punya catatan.`, [
+    showAlert('Hapus dompet?', `"${wallet.name}" hanya bisa dihapus kalau tidak punya catatan.`, [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -54,7 +55,7 @@ export default function WalletsScreen() {
             await deleteWallet(wallet.id);
             await load();
           } catch (error) {
-            Alert.alert('Tidak bisa dihapus', (error as Error).message);
+            showAlert('Tidak bisa dihapus', (error as Error).message);
           }
         },
       },

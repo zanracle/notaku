@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, View } from 'react-native';
 import Svg, { Circle, G } from 'react-native-svg';
 
 import { formatRupiah } from '@/lib/money';
@@ -22,6 +22,13 @@ export function MonthBarChart({
   const theme = useTheme();
   const max = Math.max(1, ...data.map((d) => d.total));
   const average = data.reduce((sum, d) => sum + d.total, 0) / Math.max(1, data.length);
+  const grow = useRef(new Animated.Value(0)).current;
+  const signature = data.map((item) => item.total).join(',');
+
+  useEffect(() => {
+    grow.setValue(0);
+    Animated.timing(grow, { toValue: 1, duration: 620, useNativeDriver: true }).start();
+  }, [grow, signature]);
 
   return (
     <View style={{ gap: space.sm }}>
@@ -39,12 +46,18 @@ export function MonthBarChart({
               <Txt variant="small" color={theme.textMuted} style={{ fontSize: 9 }} numberOfLines={1}>
                 {item.total > 0 ? formatCompact(item.total) : ''}
               </Txt>
-              <View
+              <Animated.View
                 style={{
                   width: '100%',
                   height: h,
                   borderRadius: 8,
                   backgroundColor: active ? theme.primary : above ? theme.accent : theme.cardAlt,
+                  opacity: grow,
+                  transform: [
+                    {
+                      translateY: grow.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }),
+                    },
+                  ],
                 }}
               />
             </Pressable>
@@ -98,6 +111,12 @@ export function CategoryDonut({
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
+  const appear = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    appear.setValue(0);
+    Animated.timing(appear, { toValue: 1, duration: 520, useNativeDriver: true }).start();
+  }, [appear, total]);
 
   let offset = 0;
   const arcs = segments.map((segment, index) => {
@@ -110,7 +129,7 @@ export function CategoryDonut({
   });
 
   return (
-    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+    <Animated.View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center', opacity: appear, transform: [{ scale: appear.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }] }}>
       <Svg width={size} height={size}>
         <Circle cx={size / 2} cy={size / 2} r={radius} stroke={theme.cardAlt} strokeWidth={thickness} fill="none" />
         {total > 0
@@ -136,7 +155,7 @@ export function CategoryDonut({
           {centerBottom ?? ''}
         </Txt>
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

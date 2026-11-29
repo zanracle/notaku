@@ -1,24 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { ExpenseRow } from '@/components/expense-row';
-import { Onboarding } from '@/components/onboarding';
+import { CoachMarks } from '@/components/coach-marks';
 import { WalletFormSheet } from '@/components/wallet-picker';
 import {
   createExpense,
   dailyTotals,
+  dueRecurring,
   ensureDefaultWallet,
   listBudgets,
   listExpenses,
+  listRecurring,
   listTemplates,
   listWallets,
+  payRecurring,
   monthRange,
   totals,
   totalsByCategory,
   type Budget,
   type Expense,
+  type Recurring,
   type Template,
   type Wallet,
 } from '@/db/queries';
@@ -37,6 +42,9 @@ import {
 } from '@/ui/components';
 
 import { CategoryIcon } from '@/ui/category-icon';
+import { AnimatedMoney } from '@/ui/animated-number';
+import { Sheet } from '@/ui/sheet';
+import { showToast } from '@/ui/dialog';
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -52,7 +60,13 @@ export default function HomeScreen() {
   const [templates, setTemplates] = useState<Template[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [spent, setSpent] = useState<Record<string, number>>({});
-  const [onboarding, setOnboarding] = useState(false);
+  const [streak, setStreak] = useState(0);
+  const [coach, setCoach] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [alerts, setAlerts] = useState<{ id: string; title: string; body: string; tone: 'warning' | 'danger' | 'success' }[]>([]);
+  const [recurring, setRecurring] = useState<Recurring[]>([]);
+  const quickRef = useRef<any>(null);
+  const walletRef = useRef<any>(null);
 
   const load = useCallback(async () => {
     let list = await listWallets();
@@ -89,8 +103,68 @@ export default function HomeScreen() {
 
     const lastBackup = settings.last_backup_at ? new Date(settings.last_backup_at).getTime() : 0;
     setPendingBackup(monthTotals.count > 0 && Date.now() - lastBackup > 7 * 86_400_000);
-    setOnboarding(settings.onboarding_done !== '1');
-  }, [settings.last_backup_at, settings.onboarding_done]);
+    const last60 = await listExpenses({ from: addDays(todayISO(), -60), to: todayISO(), limit: 400 });
+    const spentDays = new Set(last60.map((row) => row.date));
+    let cursor = todayISO();
+    if (!spentDays.has(cursor)) cursor = addDays(cursor, -1);
+    let streakCount = 0;
+    while (spentDays.has(cursor)) {
+      streakCount += 1;
+      cursor = addDays(cursor, -1);
+    }
+    setStreak(streakCount);
+
+    const spentMap: Record<string, number> = {};
+    for (const row of catRows) spentMap[row.category] = row.total;
+    const alertList: { id: string; title: string; body: string; tone: 'warning' | 'danger' | 'success' }[] = [];
+    for (const budget of budgetRows) {
+      const used = spentMap[budget.category] ?? 0;
+      const ratio = budget.amount > 0 ? used / budget.amount : 0;
+      if (ratio >= 1) {
+        alertList.push({
+          id: 'budget-' + budget.id,
+          title: budget.category + ' lewat anggaran',
+          body: 'Terpakai ' + Math.round(ratio * 100) + '% dari ' + formatRupiah(budget.amount),
+          tone: 'danger',
+        });
+      } else if (ratio >= 0.8) {
+        alertList.push({
+          id: 'budget-' + budget.id,
+          title: budget.category + ' hampir habis',
+          body: 'Terpakai ' + Math.round(ratio * 100) + '% dari ' + formatRupiah(budget.amount),
+          tone: 'warning',
+        });
+      }
+    }
+    if (monthTotals.count > 0) {
+      const lastBackupTs = settings.last_backup_at ? new Date(settings.last_backup_at).getTime() : 0;
+      if (Date.now() - lastBackupTs > 7 * 86_400_000) {
+        alertList.push({
+          id: 'backup',
+          title: 'Belum backup seminggu',
+          body: 'Data hanya ada di HP ini. Buat ZIP di Pengaturan.',
+          tone: 'warning',
+        });
+      }
+    }
+    if (streakCount >= 3) {
+      alertList.push({
+        id: 'streak',
+        title: streakCount + ' hari berturut mencatat',
+        body: 'Pertahankan ritme. Buka lagi besok untuk lanjut.',
+        tone: 'success',
+      });
+    }
+    setAlerts(alertList);
+    setRecurring(await listRecurring());
+    setCoach(settings.coach_done !== '1');
+  }, [settings.last_backup_at, settings.coach_done]);
+
+  const payBill = async (item: Recurring) => {
+    await payRecurring(item);
+    showToast(item.name + ' dicatat sebagai pengeluaran', 'success');
+    await load();
+  };
 
   const quickAdd = async (template: Template) => {
     const target = wallets.find((wallet) => wallet.id === template.walletId) ?? wallets[0];
@@ -128,7 +202,51 @@ export default function HomeScreen() {
             {first ? `Halo, ${first}` : 'Selamat datang'}
           </Txt>
           <Txt variant="display">NotaKu</Txt>
+          {streak > 0 ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 }}>
+              <Ionicons name="flame" size={13} color={theme.accent} />
+              <Txt variant="small" color={theme.accent} style={{ fontWeight: '700', fontSize: 11 }}>
+                {streak} hari berturut
+              </Txt>
+            </View>
+          ) : null}
         </View>
+        <PressableScale
+          onPress={() => setNotifOpen(true)}
+          haptic="selection"
+          accessibilityLabel="Notifikasi"
+          style={{
+            width: 42,
+            height: 42,
+            borderRadius: 15,
+            backgroundColor: theme.card,
+            borderWidth: 1,
+            borderColor: theme.border,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 8,
+          }}>
+          <Ionicons name="notifications-outline" size={19} color={theme.text} />
+          {alerts.length > 0 ? (
+            <View
+              style={{
+                position: 'absolute',
+                top: 8,
+                right: 9,
+                minWidth: 15,
+                height: 15,
+                borderRadius: 8,
+                paddingHorizontal: 3,
+                backgroundColor: theme.accent,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Txt style={{ fontSize: 9, fontWeight: '800', color: theme.primaryDeep }}>
+                {alerts.length}
+              </Txt>
+            </View>
+          ) : null}
+        </PressableScale>
         <PressableScale
           onPress={() => router.push('/(tabs)/settings')}
           haptic="selection"
@@ -147,22 +265,28 @@ export default function HomeScreen() {
         </PressableScale>
       </View>
 
-      <View
+      <LinearGradient
+        colors={theme.gradientHero}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
         style={{
-          backgroundColor: theme.primaryDeep,
           borderRadius: radii.xxl,
           padding: space.xl,
           gap: space.sm,
           overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.08)',
         }}>
         <Txt variant="label" color="#9DBDB2">
           Pengeluaran {monthLabel(currentMonthKey())}
         </Txt>
-        <Txt variant="display" color="#FFFFFF" style={{ letterSpacing: -1 }}>
-          {formatRupiah(month.total)}
-        </Txt>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 4 }}>
-          <View style={{ backgroundColor: '#145C49', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+        <AnimatedMoney
+          value={month.total}
+          color="#FFFFFF"
+          style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.7 }}
+        />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 2, flexWrap: 'wrap' }}>
+          <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
             <Txt variant="small" color="#CDE7DE" style={{ fontWeight: '700' }}>
               {month.count} struk
             </Txt>
@@ -172,15 +296,15 @@ export default function HomeScreen() {
           </Txt>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height: 54, marginTop: space.sm }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height: 46, marginTop: space.sm }}>
           {bars.map((bar, index) => (
             <View key={bar.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
               <View
                 style={{
                   width: '100%',
-                  height: Math.max(5, Math.round((bar.total / maxDaily) * 38)),
+                  height: Math.max(5, Math.round((bar.total / maxDaily) * 34)),
                   borderRadius: 4,
-                  backgroundColor: index === 6 ? theme.accent : '#2C6B58',
+                  backgroundColor: index === 6 ? theme.accent : 'rgba(255,255,255,0.22)',
                 }}
               />
             </View>
@@ -194,9 +318,33 @@ export default function HomeScreen() {
             Hari ini
           </Txt>
         </View>
-      </View>
 
-      <View style={{ flexDirection: 'row', gap: space.md }}>
+        {Number(settings.monthly_target || 0) > 0 ? (
+          <View style={{ marginTop: space.sm, gap: 5 }}>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.16)' }}>
+              <View
+                style={{
+                  width: Math.min(100, Math.round((month.total / Number(settings.monthly_target)) * 100)) + '%',
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor:
+                    month.total > Number(settings.monthly_target) ? theme.danger : theme.accent,
+                }}
+              />
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+                {Math.round((month.total / Number(settings.monthly_target)) * 100)}% dari target
+              </Txt>
+              <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+                {formatRupiah(Math.max(0, Number(settings.monthly_target) - month.total))} sisa
+              </Txt>
+            </View>
+          </View>
+        ) : null}
+      </LinearGradient>
+
+      <View ref={quickRef} collapsable={false} style={{ flexDirection: 'row', gap: space.md }}>
         <PressableScale
           onPress={() => router.push('/capture')}
           haptic="medium"
@@ -270,7 +418,7 @@ export default function HomeScreen() {
         </PressableScale>
       ) : null}
 
-      <View style={{ gap: space.sm }}>
+      <View ref={walletRef} collapsable={false} style={{ gap: space.sm }}>
         <SectionTitle
           right={
             <PressableScale onPress={() => router.push('/pengaturan/wallets')} haptic="selection">
@@ -432,6 +580,52 @@ export default function HomeScreen() {
         </View>
       ) : null}
 
+      {dueRecurring(recurring).length > 0 ? (
+        <View style={{ gap: space.sm }}>
+          <SectionTitle
+            right={
+              <PressableScale onPress={() => router.push('/pengaturan/recurring')} haptic="selection">
+                <Txt variant="small" color={theme.primary} style={{ fontWeight: '700' }}>
+                  Atur
+                </Txt>
+              </PressableScale>
+            }>
+            Tagihan bulan ini
+          </SectionTitle>
+          <Card style={{ gap: space.sm }}>
+            {dueRecurring(recurring)
+              .slice(0, 3)
+              .map((item) => {
+                const def = categoryDefs.find((entry) => entry.name === item.category);
+                return (
+                  <View key={item.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 11,
+                        backgroundColor: (def?.color ?? theme.primary) + '22',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}>
+                      <CategoryIcon icon={def?.icon ?? 'tag'} color={def?.color ?? theme.primary} size={18} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Txt variant="small" style={{ fontWeight: '600' }}>
+                        {item.name}
+                      </Txt>
+                      <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
+                        Jatuh tempo tgl {item.dayOfMonth} · {formatRupiah(item.amount)}
+                      </Txt>
+                    </View>
+                    <AppButton title="Bayar" compact onPress={() => payBill(item)} />
+                  </View>
+                );
+              })}
+          </Card>
+        </View>
+      ) : null}
+
       <View style={{ gap: space.sm }}>
         <SectionTitle
           right={
@@ -480,14 +674,78 @@ export default function HomeScreen() {
         }}
       />
 
-      <Onboarding
-        visible={onboarding}
+      <Sheet
+        visible={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        title="Notifikasi"
+        subtitle={alerts.length > 0 ? alerts.length + ' hal menunggu' : 'Semua tenang'}>
+        {alerts.length === 0 ? (
+          <Txt variant="small" color={theme.textMuted}>
+            Belum ada pengingat. Anggaran yang mendekati batas dan backup akan muncul di sini.
+          </Txt>
+        ) : (
+          alerts.map((alert) => (
+            <View
+              key={alert.id}
+              style={{
+                flexDirection: 'row',
+                gap: space.md,
+                backgroundColor: theme.card,
+                borderWidth: 1,
+                borderColor: theme.border,
+                borderRadius: radii.lg,
+                padding: space.md,
+              }}>
+              <View
+                style={{
+                  width: 34,
+                  height: 34,
+                  borderRadius: 12,
+                  backgroundColor:
+                    alert.tone === 'danger' ? theme.dangerSoft : alert.tone === 'warning' ? theme.accentSoft : theme.mint,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Ionicons
+                  name={alert.tone === 'success' ? 'flame' : alert.tone === 'danger' ? 'alert-circle' : 'time-outline'}
+                  size={17}
+                  color={alert.tone === 'danger' ? theme.danger : alert.tone === 'warning' ? theme.warning : theme.primary}
+                />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Txt variant="small" style={{ fontWeight: '700' }}>
+                  {alert.title}
+                </Txt>
+                <Txt variant="small" color={theme.textMuted} style={{ fontSize: 11 }}>
+                  {alert.body}
+                </Txt>
+              </View>
+            </View>
+          ))
+        )}
+      </Sheet>
+
+      <CoachMarks
+        visible={coach}
+        steps={[
+          {
+            title: 'Selamat datang di NotaKu',
+            body: 'Catat pengeluaran lewat foto struk. Data tinggal di HP, tanpa akun.',
+          },
+          {
+            ref: quickRef,
+            title: 'Dua cara mencatat',
+            body: 'Foto struk untuk otomatis, atau input manual kalau struk tidak ada.',
+          },
+          {
+            ref: walletRef,
+            title: 'Pisahkan uangmu',
+            body: 'Setiap dompet punya saldo dan laporan sendiri. Tap untuk melihat rinciannya.',
+          },
+        ]}
         onDone={async () => {
-          setOnboarding(false);
-          await set('onboarding_done', '1');
-        }}
-        onReload={() => {
-          load().catch(() => undefined);
+          setCoach(false);
+          await set('coach_done', '1');
         }}
       />
     </Screen>

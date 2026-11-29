@@ -31,6 +31,13 @@ Data di HP (SQLite), tanpa akun, tanpa cloud. Pembacaan struk memakai OCR di per
 | Template cepat, autocomplete merchant, ingat kategori | selesai |
 | Galeri struk, foto beruntun, kartu ringkasan bagikan | selesai |
 | PDF bulanan, filter lanjutan, sembunyikan nominal | selesai |
+| Tema Midnight Ember (gradien + permukaan berlapis) | selesai |
+| Dialog, sheet, toast, toggle buatan sendiri (tanpa Alert bawaan) | selesai |
+| Tur spotlight menyorot UI asli | selesai |
+| Drill-down grafik: bulan, kategori, tanggal | selesai |
+| Target bulanan + streak + notifikasi dalam aplikasi | selesai |
+| Tagihan rutin + tandai bayar | selesai |
+| Rekap mingguan yang bisa dibagikan | selesai |
 | Deteksi duplikat, sapu file yatim, migrasi DB | selesai |
 | Tes: parser 13 fixture, uang, tanggal, migrasi SQL | 23 tes lulus |
 

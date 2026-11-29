@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { listExpenses, purgeExpense, restoreExpense, type Expense } from '@/db/queries';
 import { formatDateID } from '@/lib/dates';
@@ -11,6 +11,7 @@ import { shareFile } from '@/receipt/export';
 import { createBackup, restoreBackup } from '@/storage/backup';
 import { deletePhotoFiles } from '@/storage/images';
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { radii, space, useTheme } from '@/theme';
 import {
   AppButton,
@@ -46,12 +47,12 @@ export default function BackupScreen() {
       const result = await createBackup();
       await set('last_backup_at', new Date().toISOString());
       await shareFile(result.path, 'application/zip', 'Simpan backup ke Drive');
-      Alert.alert(
+      showAlert(
         'Backup dibuat',
         `${result.fileName}\n${result.sizeKb} KB · ${result.photos} foto.\n\nSimpan ke Drive atau kirim ke diri sendiri.`,
       );
     } catch (error) {
-      Alert.alert('Backup gagal', (error as Error).message);
+      showAlert('Backup gagal', (error as Error).message);
     } finally {
       setBusy(null);
     }
@@ -64,7 +65,7 @@ export default function BackupScreen() {
     });
     if (picked.canceled || !picked.assets?.[0]) return;
 
-    Alert.alert('Pulihkan data?', 'Data dari backup ditambahkan. Data yang sudah ada tidak ditimpa.', [
+    showAlert('Pulihkan data?', 'Data dari backup ditambahkan. Data yang sudah ada tidak ditimpa.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Pulihkan',
@@ -74,13 +75,13 @@ export default function BackupScreen() {
             const result = await restoreBackup(picked.assets![0].uri);
             await reload();
             await loadTrash();
-            Alert.alert(
+            showAlert(
               'Restore selesai',
               `${result.walletsAdded} dompet, ${result.expensesAdded} catatan, ${result.photosRestored} foto ditambahkan.` +
                 (result.skipped > 0 ? `\n${result.skipped} baris dilewati.` : ''),
             );
           } catch (error) {
-            Alert.alert('Restore gagal', (error as Error).message);
+            showAlert('Restore gagal', (error as Error).message);
           } finally {
             setBusy(null);
           }
@@ -90,7 +91,7 @@ export default function BackupScreen() {
   };
 
   const purgeOne = (expense: Expense) => {
-    Alert.alert('Hapus permanen?', 'Foto dan catatan ini tidak bisa dikembalikan.', [
+    showAlert('Hapus permanen?', 'Foto dan catatan ini tidak bisa dikembalikan.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',

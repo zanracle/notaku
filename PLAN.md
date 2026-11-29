@@ -79,3 +79,17 @@ lalu diimplementasikan. Palet dan radius mengikuti file desain itu.
 - Migrasi v3: budgets, templates. Tes migrasi ditambah.
 
 Build v1.2.0 lewat GitHub Actions, arm64, R8, di bawah 50 MB.
+
+
+## v2.0 (2026-11-29)
+
+- Tema Midnight Ember: gradien hero, permukaan berlapis, aksen tembaga.
+- UI sendiri: DialogHost (pengganti seluruh Alert), Sheet spring, Toast, Toggle animasi.
+- Tur spotlight menyorot elemen asli Beranda (coach_done).
+- Grafik bisa dibuka: sheet bulan, kategori, dan tanggal dengan data nyata.
+- Target bulanan di Pengaturan + progres di Beranda.
+- Streak harian + pusat notifikasi lokal (anggaran, backup, streak).
+- Tagihan rutin (migrasi v4): tambah, tandai bayar (langsung jadi pengeluaran), muncul di Beranda.
+- Rekap mingguan dengan kartu bagikan.
+- Animasi: angka berputar, bar tumbuh, donut muncul, sheet spring, tombol kamera di tengah.
+- 24 tes tetap lulus; build arm64 di bawah 50 MB.

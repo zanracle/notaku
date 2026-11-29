@@ -1,11 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
 
+import { ExpenseRow } from '@/components/expense-row';
 import { ShareSummary } from '@/components/share-summary';
 import { shareMonthlyPdf } from '@/receipt/monthly';
 import {
+  categoryTrend,
   dailyTotals,
   listBudgets,
   listExpenses,
@@ -24,8 +26,10 @@ import {
 import { currentMonthKey, monthLabel, todayISO } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { colorForCategory, radii, space, useTheme } from '@/theme';
 import { AppButton, Card, Chip, PressableScale, Screen, SectionTitle, Txt } from '@/ui/components';
+import { Sheet } from '@/ui/sheet';
 import { CalendarHeatmap, CategoryDonut, MonthBarChart } from '@/ui/charts';
 import { CategoryIcon } from '@/ui/category-icon';
 
@@ -57,6 +61,65 @@ export default function ReportScreen() {
   const [biggest, setBiggest] = useState<Expense | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [detail, setDetail] = useState<
+    | { type: 'month'; month: string }
+    | { type: 'category'; category: string }
+    | { type: 'day'; date: string }
+    | null
+  >(null);
+  const [detailRows, setDetailRows] = useState<Expense[]>([]);
+  const [detailTotal, setDetailTotal] = useState(0);
+  const [detailCats, setDetailCats] = useState<CategoryTotal[]>([]);
+  const [detailTrend, setDetailTrend] = useState<{ month: string; total: number }[]>([]);
+  const [detailLoading, setDetailLoading] = useState(false);
+
+  useEffect(() => {
+    if (!detail) return;
+    let alive = true;
+    setDetailLoading(true);
+    setDetailRows([]);
+    setDetailCats([]);
+    setDetailTrend([]);
+    (async () => {
+      if (detail.type === 'month') {
+        const range = monthBounds(detail.month);
+        const [sum, catRows, rows] = await Promise.all([
+          totals({ ...range, walletId: walletId ?? undefined }),
+          totalsByCategory({ ...range, walletId: walletId ?? undefined }),
+          listExpenses({ ...range, walletId: walletId ?? undefined, limit: 6 }),
+        ]);
+        if (!alive) return;
+        setDetailTotal(sum.total);
+        setDetailCats(catRows);
+        setDetailRows(rows);
+      } else if (detail.type === 'category') {
+        const [trend, rows] = await Promise.all([
+          categoryTrend(detail.category, 6, walletId ?? undefined),
+          listExpenses({ category: detail.category, walletId: walletId ?? undefined, limit: 6 }),
+        ]);
+        if (!alive) return;
+        setDetailTrend(trend);
+        setDetailRows(rows);
+        setDetailTotal(trend.reduce((sum, row) => sum + row.total, 0));
+      } else {
+        const rows = await listExpenses({
+          from: detail.date,
+          to: detail.date,
+          walletId: walletId ?? undefined,
+        });
+        if (!alive) return;
+        setDetailRows(rows);
+        setDetailTotal(rows.reduce((sum, row) => sum + row.amount, 0));
+      }
+    })()
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) setDetailLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [detail, walletId]);
 
   const sharePdf = async () => {
     setPdfBusy(true);
@@ -76,7 +139,7 @@ export default function ReportScreen() {
         merchants: merchants.map((row) => ({ merchant: row.merchant, total: row.total, count: row.count })),
       });
     } catch (error) {
-      Alert.alert('Gagal membuat PDF', (error as Error).message);
+      showAlert('Gagal membuat PDF', (error as Error).message);
     } finally {
       setPdfBusy(false);
     }
@@ -220,7 +283,10 @@ export default function ReportScreen() {
         <MonthBarChart
           data={months}
           activeMonth={month}
-          onPressMonth={(next) => setMonth(next)}
+          onPressMonth={(next) => {
+            setMonth(next);
+            setDetail({ type: 'month', month: next });
+          }}
         />
       </Card>
 
@@ -240,7 +306,7 @@ export default function ReportScreen() {
                 return (
                   <PressableScale
                     key={row.category}
-                    onPress={() => openExpenses({ category: row.category, from: monthBounds(month).from, to: monthBounds(month).to })}
+                    onPress={() => setDetail({ type: 'category', category: row.category })}
                     haptic="selection"
                     style={{
                       width: '50%',
@@ -310,7 +376,7 @@ export default function ReportScreen() {
         <CalendarHeatmap
           monthKey={month}
           daily={daily}
-          onPressDay={(date) => openExpenses({ from: date, to: date })}
+          onPressDay={(date) => setDetail({ type: 'day', date })}
         />
       </Card>
 
@@ -381,6 +447,13 @@ export default function ReportScreen() {
         ) : null}
       </Card>
 
+      <AppButton
+        title="Rekap minggu ini"
+        icon="calendar-outline"
+        variant="secondary"
+        onPress={() => router.push('/recap')}
+      />
+
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <AppButton
           title="Bagikan ringkasan"
@@ -397,6 +470,126 @@ export default function ReportScreen() {
           style={{ flex: 1 }}
         />
       </View>
+
+      <Sheet
+        visible={detail !== null}
+        onClose={() => setDetail(null)}
+        title={
+          detail?.type === 'month'
+            ? monthLabel(detail.month)
+            : detail?.type === 'category'
+              ? detail.category
+              : detail?.type === 'day'
+                ? detail.date
+                : ''
+        }
+        subtitle={
+          detail?.type === 'category'
+            ? '6 bulan terakhir'
+            : detail?.type === 'day'
+              ? 'Pengeluaran hari itu'
+              : 'Ringkasan bulan'
+        }
+        footer={
+          detail ? (
+            <AppButton
+              title="Buka di Biaya"
+              icon="arrow-forward"
+              variant="secondary"
+              onPress={() => {
+                const current = detail;
+                setDetail(null);
+                if (current.type === 'month') {
+                  const range = monthBounds(current.month);
+                  openExpenses({ from: range.from, to: range.to });
+                } else if (current.type === 'category') {
+                  openExpenses({ category: current.category });
+                } else {
+                  openExpenses({ from: current.date, to: current.date });
+                }
+              }}
+            />
+          ) : null
+        }>
+        {detail?.type !== 'category' ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Txt variant="small" color={theme.textMuted}>
+              {detailRows.length} catatan
+            </Txt>
+            <Txt variant="section">{formatRupiah(detailTotal)}</Txt>
+          </View>
+        ) : null}
+
+        {detail?.type === 'month' && detailCats.length > 0 ? (
+          <View style={{ gap: space.sm }}>
+            {detailCats.slice(0, 4).map((row) => {
+              const def = categoryDefs.find((item) => item.name === row.category);
+              return (
+                <View key={row.category} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                  <CategoryIcon icon={def?.icon ?? 'tag'} color={def?.color ?? theme.textMuted} size={18} />
+                  <Txt variant="small" style={{ flex: 1, fontWeight: '600' }}>
+                    {row.category}
+                  </Txt>
+                  <Txt variant="small" color={theme.textMuted}>
+                    {formatRupiah(row.total)}
+                  </Txt>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {detail?.type === 'category' && detailTrend.length > 0 ? (
+          <View style={{ gap: space.sm }}>
+            <Txt variant="label" color={theme.textMuted}>
+              Tren 6 bulan
+            </Txt>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 80 }}>
+              {detailTrend.map((row) => {
+                const max = Math.max(1, ...detailTrend.map((item) => item.total));
+                return (
+                  <View key={row.month} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                    <View
+                      style={{
+                        width: '100%',
+                        height: Math.max(4, Math.round((row.total / max) * 56)),
+                        borderRadius: 6,
+                        backgroundColor: row.total > 0 ? theme.primary : theme.cardAlt,
+                      }}
+                    />
+                    <Txt variant="small" color={theme.textMuted} style={{ fontSize: 9 }}>
+                      {shortMonth(row.month)}
+                    </Txt>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        {detailLoading ? (
+          <Txt variant="small" color={theme.textMuted}>
+            Memuat…
+          </Txt>
+        ) : detailRows.length === 0 ? (
+          <Txt variant="small" color={theme.textMuted}>
+            Tidak ada catatan.
+          </Txt>
+        ) : (
+          <View style={{ gap: space.xs }}>
+            {detailRows.map((expense) => (
+              <ExpenseRow
+                key={expense.id}
+                expense={expense}
+                onPress={() => {
+                  setDetail(null);
+                  router.push({ pathname: '/review', params: { expenseId: expense.id } });
+                }}
+              />
+            ))}
+          </View>
+        )}
+      </Sheet>
 
       <ShareSummary
         visible={shareOpen}

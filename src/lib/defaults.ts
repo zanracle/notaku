@@ -23,6 +23,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   app_lock: '0',
   hide_amounts: '0',
   onboarding_done: '0',
+  coach_done: '0',
+  monthly_target: '',
   last_backup_at: '',
   default_category: 'Lain-lain',
   currency: 'IDR',

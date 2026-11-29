@@ -3,7 +3,7 @@ import { File } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Image, Modal, ScrollView, TextInput, View } from 'react-native';
+import { Image, Modal, ScrollView, TextInput, View } from 'react-native';
 
 import { askGemini, aiErrorMessage, getApiKey, type AiReceipt } from '@/ai/gemini';
 import { ReceiptSheet } from '@/components/receipt-sheet';
@@ -37,6 +37,7 @@ import { parseReceipt, type ParsedReceipt } from '@/ocr/parse';
 import { saveReceiptPhoto } from '@/storage/images';
 import type { ReceiptData } from '@/receipt/build';
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { radii, space, useTheme } from '@/theme';
 import { CategoryIcon } from '@/ui/category-icon';
 import {
@@ -170,7 +171,7 @@ export default function ReviewScreen() {
       if (settings.ai_auto !== '1') return;
 
       if (!settings.ai_consent_at) {
-        Alert.alert(
+        showAlert(
           'Baca struk dengan Gemini?',
           'Foto struk dikirim langsung dari HP ke Google memakai kunci API milikmu. Lanjut?',
           [
@@ -194,14 +195,14 @@ export default function ReviewScreen() {
   const retryAi = async () => {    if (!photoUri) return;
     if (!settings.ai_consent_at) {
       const ok = await new Promise<boolean>((resolve) => {
-        Alert.alert(
+        showAlert(
           'Baca struk dengan Gemini?',
           'Foto struk dikirim langsung dari HP ke Google memakai kunci API milikmu. Lanjut?',
           [
             { text: 'Batal', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Lanjut', onPress: () => resolve(true) },
           ],
-          { cancelable: true, onDismiss: () => resolve(false) },
+          { onDismiss: () => resolve(false) },
         );
       });
       if (!ok) return;
@@ -410,7 +411,7 @@ export default function ReviewScreen() {
 
       setSaved({ id, walletId: walletId as string });
     } catch (error) {
-      Alert.alert('Gagal menyimpan', (error as Error).message);
+      showAlert('Gagal menyimpan', (error as Error).message);
     } finally {
       setSaving(false);
     }
@@ -419,7 +420,7 @@ export default function ReviewScreen() {
   const save = async () => {
     const error = validate();
     if (error) {
-      Alert.alert('Belum bisa disimpan', error);
+      showAlert('Belum bisa disimpan', error);
       return;
     }
     if (!dupAcknowledged.current) {
@@ -442,7 +443,7 @@ export default function ReviewScreen() {
 
   const remove = () => {
     if (!existing) return;
-    Alert.alert('Hapus catatan?', 'Masih bisa dipulihkan dari Sampah.', [
+    showAlert('Hapus catatan?', 'Masih bisa dipulihkan dari Sampah.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',

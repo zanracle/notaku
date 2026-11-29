@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { ActivityIndicator, Alert, Modal, View } from 'react-native';
+import { ActivityIndicator, Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatRupiahExact } from '@/lib/money';
 import { captureViewImage } from '@/receipt/export';
 import { radii, space, useTheme } from '@/theme';
+import { showAlert } from '@/ui/dialog';
 import { AppButton, PressableScale, Txt } from '@/ui/components';
 
 /** Kartu ringkasan 4:5 untuk dibagikan. Angka selalu tampil walau privasi aktif. */
@@ -35,7 +36,7 @@ export function ShareSummary({
     try {
       await captureViewImage(cardRef, `NotaKu-ringkasan-${new Date().toISOString().slice(0, 10)}.jpg`);
     } catch (error) {
-      Alert.alert('Gagal', (error as Error).message);
+      showAlert('Gagal', (error as Error).message);
     } finally {
       setBusy(false);
     }

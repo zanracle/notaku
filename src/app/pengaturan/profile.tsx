@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useApp } from '@/state/app';
+import { showAlert } from '@/ui/dialog';
 import { space, useTheme } from '@/theme';
 import { AppButton, Card, Field, Screen, ScreenHeader, Txt } from '@/ui/components';
 
@@ -15,7 +16,7 @@ export default function ProfileScreen() {
 
   const save = async () => {
     await Promise.all([set('nama', nama.trim()), set('email', email.trim())]);
-    Alert.alert('Tersimpan', 'Nama dan email diperbarui.');
+    showAlert('Tersimpan', 'Nama dan email diperbarui.');
   };
 
   return (

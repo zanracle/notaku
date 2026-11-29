@@ -1,12 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState } from 'react';
 import type { ComponentRef } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { ReceiptData } from '@/receipt/build';
 import { captureReceiptImage, printReceipts, shareReceiptPdf } from '@/receipt/export';
 import { space, useTheme } from '@/theme';
+import { showAlert } from '@/ui/dialog';
 import { AppButton, Txt } from '@/ui/components';
 import { ReceiptPreview } from './receipt-preview';
 
@@ -33,7 +34,7 @@ export function ReceiptSheet({
       if (kind === 'pdf') await shareReceiptPdf(receipts, walletName);
       if (kind === 'print') await printReceipts(receipts);
     } catch (error) {
-      Alert.alert('Gagal', (error as Error).message);
+      showAlert('Gagal', (error as Error).message);
     } finally {
       setBusy(null);
     }

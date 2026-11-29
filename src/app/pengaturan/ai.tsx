@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   clearApiKey,
@@ -10,6 +10,7 @@ import {
 } from '@/ai/gemini';
 import { aiUsageThisMonth } from '@/db/queries';
 import { useApp } from '@/state/app';
+import { Toggle, showAlert } from '@/ui/dialog';
 import { radii, space, useTheme } from '@/theme';
 import {
   AppButton,
@@ -51,7 +52,7 @@ export default function AiSettingsScreen() {
     setKeyInput('');
     setKeyState('saved');
     setTestResult(null);
-    Alert.alert('Kunci disimpan', 'Foto struk akan otomatis dibaca Gemini saat kamu memotret.');
+    showAlert('Kunci disimpan', 'Foto struk akan otomatis dibaca Gemini saat kamu memotret.');
   };
 
   const runTest = async () => {
@@ -64,7 +65,7 @@ export default function AiSettingsScreen() {
   };
 
   const removeKey = () => {
-    Alert.alert('Hapus kunci?', 'Struk akan dibaca dengan OCR lokal saja.', [
+    showAlert('Hapus kunci?', 'Struk akan dibaca dengan OCR lokal saja.', [
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus',
@@ -135,12 +136,7 @@ export default function AiSettingsScreen() {
               Kalau mati, Gemini hanya dipakai saat kamu menekan tombol di layar struk.
             </Txt>
           </View>
-          <Switch
-            value={settings.ai_auto === '1'}
-            onValueChange={(next) => set('ai_auto', next ? '1' : '0')}
-            trackColor={{ true: theme.primary, false: theme.cardAlt }}
-            thumbColor="#FFFFFF"
-          />
+          <Toggle value={settings.ai_auto === '1'} onChange={(next) => set('ai_auto', next ? '1' : '0')} label="Baca otomatis dengan Gemini" />
         </View>
         <Divider />
         <View style={{ gap: 2 }}>

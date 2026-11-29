@@ -4,6 +4,7 @@ import { useColorScheme } from 'react-native';
 
 import { AppProvider } from '@/state/app';
 import { useTheme } from '@/theme';
+import { DialogHost } from '@/ui/dialog';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -27,13 +28,16 @@ export default function RootLayout() {
           <Stack.Screen name="wallet/[id]" />
           <Stack.Screen name="backup" />
           <Stack.Screen name="gallery" />
+          <Stack.Screen name="recap" />
           <Stack.Screen name="pengaturan/budgets" />
           <Stack.Screen name="pengaturan/templates" />
+          <Stack.Screen name="pengaturan/recurring" />
           <Stack.Screen name="pengaturan/profile" />
           <Stack.Screen name="pengaturan/ai" />
           <Stack.Screen name="pengaturan/wallets" />
           <Stack.Screen name="pengaturan/categories" />
         </Stack>
+        <DialogHost />
       </AppProvider>
     </ThemeProvider>
   );

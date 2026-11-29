@@ -1,22 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
 import { getApiKey } from '@/ai/gemini';
 import { listWallets } from '@/db/queries';
+import { formatRupiah } from '@/lib/money';
 import { useApp } from '@/state/app';
 import { radii, space, useTheme } from '@/theme';
+import { Toggle, showToast } from '@/ui/dialog';
 import {
+  AppButton,
   Badge,
   Card,
   Divider,
   ListRow,
   PressableScale,
   Screen,
+  MoneyInput,
   SectionTitle,
   Txt,
 } from '@/ui/components';
+import { Sheet } from '@/ui/sheet';
 
 export default function SettingsScreen() {
   const theme = useTheme();
@@ -24,6 +29,8 @@ export default function SettingsScreen() {
   const { settings, set } = useApp();
   const [hasKey, setHasKey] = useState(false);
   const [walletCount, setWalletCount] = useState(0);
+  const [targetOpen, setTargetOpen] = useState(false);
+  const [targetDraft, setTargetDraft] = useState<number | null>(Number(settings.monthly_target) || null);
 
   useFocusEffect(
     useCallback(() => {
@@ -112,12 +119,33 @@ export default function SettingsScreen() {
         />
         <Divider inset={56} />
         <ListRow
+          icon="flag"
+          iconColor={theme.primary}
+          iconBg={theme.mint}
+          title="Target bulanan"
+          subtitle={settings.monthly_target ? formatRupiah(Number(settings.monthly_target)) : 'Belum diatur'}
+          onPress={() => {
+            setTargetDraft(Number(settings.monthly_target) || null);
+            setTargetOpen(true);
+          }}
+        />
+        <Divider inset={56} />
+        <ListRow
           icon="flash"
           iconColor={theme.primary}
           iconBg={theme.mint}
           title="Template cepat"
           subtitle="Kopi, parkir, tol — sekali tap"
           onPress={() => router.push('/pengaturan/templates')}
+        />
+        <Divider inset={56} />
+        <ListRow
+          icon="calendar"
+          iconColor={theme.primary}
+          iconBg={theme.mint}
+          title="Tagihan rutin"
+          subtitle="Sewa, internet, langganan"
+          onPress={() => router.push('/pengaturan/recurring')}
         />
         <Divider inset={56} />
         <ListRow
@@ -180,12 +208,7 @@ export default function SettingsScreen() {
               Minta sidik jari atau PIN saat dibuka
             </Txt>
           </View>
-          <Switch
-            value={settings.hide_amounts === '1'}
-            onValueChange={(next) => set('hide_amounts', next ? '1' : '0')}
-            trackColor={{ true: theme.primary, false: theme.cardAlt }}
-            thumbColor="#FFFFFF"
-          />
+          <Toggle value={settings.app_lock === '1'} onChange={(next) => set('app_lock', next ? '1' : '0')} label="Kunci aplikasi" />
         </View>
         <Divider />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -208,12 +231,7 @@ export default function SettingsScreen() {
               Angka di layar disamarkan, ekspor tetap utuh
             </Txt>
           </View>
-          <Switch
-            value={settings.hide_amounts === '1'}
-            onValueChange={(next) => set('hide_amounts', next ? '1' : '0')}
-            trackColor={{ true: theme.primary, false: theme.cardAlt }}
-            thumbColor="#FFFFFF"
-          />
+          <Toggle value={settings.hide_amounts === '1'} onChange={(next) => set('hide_amounts', next ? '1' : '0')} label="Sembunyikan nominal" />
         </View>
       </Card>
 
@@ -229,6 +247,20 @@ export default function SettingsScreen() {
           Foto struk hanya dikirim ke Google saat kamu memakai fitur Gemini.
         </Txt>
       </Card>
+      <Sheet visible={targetOpen} onClose={() => setTargetOpen(false)} title="Target bulanan" subtitle="Batas pengeluaran satu bulan" heightRatio={0.5}>
+        <MoneyInput label="Target" value={targetDraft} onChange={setTargetDraft} />
+        <AppButton
+          title="Simpan target"
+          onPress={async () => {
+            await set('monthly_target', targetDraft ? String(targetDraft) : '');
+            setTargetOpen(false);
+            showToast(targetDraft ? 'Target bulanan diperbarui' : 'Target dihapus', 'success');
+          }}
+        />
+        <Txt variant="small" color={theme.textMuted}>
+          Isi 0 atau kosongkan untuk menghapus target. Progres muncul di Beranda.
+        </Txt>
+      </Sheet>
     </Screen>
   );
 }
