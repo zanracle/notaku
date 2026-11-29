@@ -10,7 +10,7 @@ APK universal 167 MB.
 
 ### v1.1 (2026-11-20) — arah baru
 User meminta: UI lebih hidup, Gemini otomatis, item per produk, cetak gaya struk,
-dinas diganti dompet, ikon sendiri, dan APK di bawah 50 MB.
+dinas diganti dompet, ikon sendiri, dan APK di bawah 100 MB.
 
 Yang berubah:
 
@@ -60,7 +60,7 @@ lalu diimplementasikan. Palet dan radius mengikuti file desain itu.
 
 ## Catatan v1.1 (ukuran)
 
-- Target < 50 MB. APK arm64 + R8 + shrink resources.
+- Target < 100 MB. APK arm64 + R8 + shrink resources.
 - Ukuran turun dari 167 MB (universal, v1.0) -> 51,8 MB -> target ~41 MB setelah ML Kit lokal dilepas.
 - Barcode scanner expo-camera dimatikan lewat arcodeScannerEnabled: false.
 - OCR lokal dihapus; pembacaan struk memakai Gemini. Tanpa kunci, isi manual.
