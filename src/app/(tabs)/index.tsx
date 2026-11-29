@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, ScrollView, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Circle } from 'react-native-svg';
 
 import { ExpenseRow } from '@/components/expense-row';
 import { CoachMarks } from '@/components/coach-marks';
@@ -45,6 +46,10 @@ import { CategoryIcon } from '@/ui/category-icon';
 import { AnimatedMoney } from '@/ui/animated-number';
 import { Sheet } from '@/ui/sheet';
 import { showToast } from '@/ui/dialog';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const RING_R = 28;
+const RING_C = 2 * Math.PI * RING_R;
 
 export default function HomeScreen() {
   const theme = useTheme();
@@ -194,6 +199,15 @@ export default function HomeScreen() {
     return { date, total: found?.total ?? 0 };
   });
 
+  const target = Number(settings.monthly_target || 0);
+  const ratio = target > 0 ? month.total / target : 0;
+  const ringFill = Math.min(1, ratio);
+  const ringValue = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(ringValue, { toValue: ringFill, duration: 700, useNativeDriver: false }).start();
+  }, [ringValue, ringFill]);
+  const ringOffset = ringValue.interpolate({ inputRange: [0, 1], outputRange: [RING_C, 0] });
+
   return (
     <Screen edges={['top']} withTabs>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: space.sm }}>
@@ -265,134 +279,150 @@ export default function HomeScreen() {
         </PressableScale>
       </View>
 
-      <LinearGradient
-        colors={theme.gradientHero}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{
-          borderRadius: radii.xxl,
-          padding: space.xl,
-          gap: space.sm,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.08)',
-        }}>
-        <Txt variant="label" color="#9DBDB2">
-          Pengeluaran {monthLabel(currentMonthKey())}
-        </Txt>
-        <AnimatedMoney
-          value={month.total}
-          color="#FFFFFF"
-          style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.7 }}
-        />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: 2, flexWrap: 'wrap' }}>
-          <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-            <Txt variant="small" color="#CDE7DE" style={{ fontWeight: '700' }}>
-              {month.count} struk
+      <PressableScale onPress={() => router.push('/(tabs)/report')} haptic="light">
+        <LinearGradient
+          colors={theme.gradientHero}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={{
+            borderRadius: radii.xxl,
+            padding: space.xl,
+            gap: space.sm,
+            overflow: 'hidden',
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.08)',
+          }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+            <View style={{ flex: 1, gap: space.sm }}>
+              <Txt variant="label" color="#9DBDB2">
+                Pengeluaran {monthLabel(currentMonthKey())}
+              </Txt>
+              <AnimatedMoney value={month.total} color="#FFFFFF" style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.7 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                  <Txt variant="small" color="#CDE7DE" style={{ fontWeight: '700' }}>
+                    {month.count} struk
+                  </Txt>
+                </View>
+                <Txt variant="small" color="#9DBDB2">
+                  rata-rata {formatRupiahCompact(month.count ? Math.round(month.total / month.count) : 0)}
+                </Txt>
+              </View>
+            </View>
+            {target > 0 ? (
+              <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
+                <Svg width={68} height={68} style={{ position: 'absolute' }}>
+                  <Circle cx={34} cy={34} r={RING_R} stroke="rgba(255,255,255,0.14)" strokeWidth={6} fill="none" />
+                  <AnimatedCircle
+                    cx={34}
+                    cy={34}
+                    r={RING_R}
+                    stroke={ratio > 1 ? theme.danger : theme.accent}
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                    strokeDasharray={[RING_C, RING_C]}
+                    strokeDashoffset={ringOffset}
+                    fill="none"
+                    transform="rotate(-90 34 34)"
+                  />
+                </Svg>
+                <Txt style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>{Math.round(ratio * 100)}%</Txt>
+              </View>
+            ) : null}
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height: 46, marginTop: space.sm }}>
+            {bars.map((bar, index) => (
+              <View key={bar.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+                <View
+                  style={{
+                    width: '100%',
+                    height: Math.max(5, Math.round((bar.total / maxDaily) * 34)),
+                    borderRadius: 4,
+                    backgroundColor: index === 6 ? theme.accent : 'rgba(255,255,255,0.22)',
+                  }}
+                />
+              </View>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+              {formatDayMonth(bars[0].date)}
+            </Txt>
+            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+              Hari ini
             </Txt>
           </View>
-          <Txt variant="small" color="#9DBDB2">
-            rata-rata {formatRupiahCompact(month.count ? Math.round(month.total / month.count) : 0)}
-          </Txt>
-        </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 7, height: 46, marginTop: space.sm }}>
-          {bars.map((bar, index) => (
-            <View key={bar.date} style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-              <View
-                style={{
-                  width: '100%',
-                  height: Math.max(5, Math.round((bar.total / maxDaily) * 34)),
-                  borderRadius: 4,
-                  backgroundColor: index === 6 ? theme.accent : 'rgba(255,255,255,0.22)',
-                }}
-              />
-            </View>
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
-            {formatDayMonth(bars[0].date)}
-          </Txt>
-          <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
-            Hari ini
-          </Txt>
-        </View>
-
-        {Number(settings.monthly_target || 0) > 0 ? (
-          <View style={{ marginTop: space.sm, gap: 5 }}>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.16)' }}>
-              <View
-                style={{
-                  width: Math.min(100, Math.round((month.total / Number(settings.monthly_target)) * 100)) + '%',
-                  height: 6,
-                  borderRadius: 3,
-                  backgroundColor:
-                    month.total > Number(settings.monthly_target) ? theme.danger : theme.accent,
-                }}
-              />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
-                {Math.round((month.total / Number(settings.monthly_target)) * 100)}% dari target
-              </Txt>
-              <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
-                {formatRupiah(Math.max(0, Number(settings.monthly_target) - month.total))} sisa
-              </Txt>
-            </View>
-          </View>
-        ) : null}
-      </LinearGradient>
+          {target > 0 ? (
+            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+              {formatRupiah(Math.max(0, target - month.total))} sisa dari target bulan ini
+            </Txt>
+          ) : null}
+        </LinearGradient>
+      </PressableScale>
 
       <View ref={quickRef} collapsable={false} style={{ flexDirection: 'row', gap: space.md }}>
         <PressableScale
           onPress={() => router.push('/capture')}
           haptic="medium"
-          style={{
-            flex: 1,
-            backgroundColor: theme.mint,
-            borderRadius: radii.xxl,
-            padding: space.lg,
-            gap: space.md,
-          }}>
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 14,
-              backgroundColor: theme.primary,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Ionicons name="camera" size={20} color={theme.onPrimary} />
-          </View>
-          <Txt variant="section" color={theme.primaryDeep}>
-            Foto struk
-          </Txt>
+          style={{ flex: 1, borderRadius: radii.xxl, overflow: 'hidden' }}>
+          <LinearGradient
+            colors={['#0E7C5F', '#1FA58A']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: 'rgba(255,255,255,0.2)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons name="camera" size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ gap: 2 }}>
+              <Txt variant="section" color="#FFFFFF">
+                Foto struk
+              </Txt>
+              <Txt variant="small" color="#D6F5EC">
+                Dibaca otomatis
+              </Txt>
+            </View>
+          </LinearGradient>
         </PressableScale>
 
         <PressableScale
           onPress={() => router.push('/review')}
           haptic="medium"
-          style={{
-            flex: 1,
-            backgroundColor: theme.accentSoft,
-            borderRadius: radii.xxl,
-            padding: space.lg,
-            gap: space.md,
-          }}>
-          <View
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 14,
-              backgroundColor: theme.accent,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Ionicons name="create" size={20} color={theme.primaryDeep} />
-          </View>
-          <Txt variant="section">Input manual</Txt>
+          style={{ flex: 1, borderRadius: radii.xxl, overflow: 'hidden' }}>
+          <LinearGradient
+            colors={['#F0A86A', '#D9813C']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{ padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+            <View
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 14,
+                backgroundColor: 'rgba(7,35,28,0.16)',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}>
+              <Ionicons name="create" size={20} color="#07231C" />
+            </View>
+            <View style={{ gap: 2 }}>
+              <Txt variant="section" color="#07231C">
+                Input manual
+              </Txt>
+              <Txt variant="small" color="#2A1D10">
+                Isi sendiri
+              </Txt>
+            </View>
+          </LinearGradient>
         </PressableScale>
       </View>
 
@@ -432,6 +462,7 @@ export default function HomeScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm }}>
           {wallets.map((wallet) => {
             const stat = walletTotals[wallet.id] ?? { total: 0, count: 0 };
+            const share = month.total > 0 ? Math.round((stat.total / month.total) * 100) : 0;
             return (
               <PressableScale
                 key={wallet.id}
@@ -458,6 +489,9 @@ export default function HomeScreen() {
                 <Txt variant="small" color={theme.textMuted} style={{ fontSize: 11 }}>
                   {stat.count} struk bulan ini
                 </Txt>
+                <View style={{ height: 5, borderRadius: 3, backgroundColor: theme.cardAlt, marginTop: 6 }}>
+                  <View style={{ width: `${share}%`, height: 5, borderRadius: 3, backgroundColor: wallet.color }} />
+                </View>
               </PressableScale>
             );
           })}
