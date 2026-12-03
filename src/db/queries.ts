@@ -1,7 +1,8 @@
 import { getDb } from './index';
-import { DEFAULT_SETTINGS } from '@/lib/defaults';
+import { DEFAULT_SETTINGS, MAX_AMOUNT } from '@/lib/defaults';
 import { newId } from '@/lib/id';
 import { todayISO } from '@/lib/dates';
+import { normalizeTemplateItems, parseTemplateItems, type TemplateItem } from '@/lib/templates';
 
 export type Wallet = {
   id: string;
@@ -517,18 +518,21 @@ export async function dumpAll(): Promise<{
   wallets: Wallet[];
   expenses: Expense[];
   items: ExpenseItem[];
+  templates: Template[];
   settings: Record<string, string>;
 }> {
   const db = await getDb();
   const wallets = await db.getAllAsync<Wallet>(`SELECT ${WALLET_COLUMNS} FROM wallets`);
   const expenses = await db.getAllAsync<Expense>(`SELECT ${EXPENSE_COLUMNS} FROM expenses ORDER BY date ASC`);
   const items = await db.getAllAsync<ExpenseItem>(`SELECT ${ITEM_COLUMNS} FROM expense_items`);
+  const templates = await listTemplates();
   return {
-    version: 2,
+    version: 3,
     exportedAt: now(),
     wallets,
     expenses,
     items,
+    templates,
     settings: await getSettings(),
   };
 }
@@ -593,37 +597,111 @@ export async function deleteBudget(id: string): Promise<void> {
 export type Template = {
   id: string;
   name: string;
+  merchant: string;
   amount: number;
+  subtotal: number | null;
+  tax: number;
+  taxRate: number;
   category: string;
   walletId: string;
+  paymentMethod: string | null;
+  note: string | null;
+  items: TemplateItem[];
   sortOrder: number;
   createdAt: string;
 };
 
-const TEMPLATE_COLUMNS = `id, name, amount, category, wallet_id AS walletId, sort_order AS sortOrder, created_at AS createdAt`;
+type TemplateRow = Omit<Template, 'items'> & { itemsJson: string | null };
+const TEMPLATE_COLUMNS = `id, name, merchant, amount, subtotal, tax, tax_rate AS taxRate, category,
+  wallet_id AS walletId, payment_method AS paymentMethod, note, items_json AS itemsJson,
+  sort_order AS sortOrder, created_at AS createdAt`;
+
+function templateFromRow(row: TemplateRow): Template {
+  const { itemsJson, ...template } = row;
+  return { ...template, merchant: template.merchant || template.name, items: parseTemplateItems(itemsJson) };
+}
 
 export async function listTemplates(): Promise<Template[]> {
   const db = await getDb();
-  return db.getAllAsync<Template>(
+  const rows = await db.getAllAsync<TemplateRow>(
     `SELECT ${TEMPLATE_COLUMNS} FROM templates ORDER BY sort_order ASC, created_at ASC`,
   );
+  return rows.map(templateFromRow);
 }
 
-export async function createTemplate(input: {
+export async function getTemplate(id: string): Promise<Template | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<TemplateRow>(`SELECT ${TEMPLATE_COLUMNS} FROM templates WHERE id = ?`, [id]);
+  return row ? templateFromRow(row) : null;
+}
+
+export type TemplateInput = {
   name: string;
+  merchant?: string;
   amount: number;
+  subtotal?: number | null;
+  tax?: number;
+  taxRate?: number;
   category: string;
   walletId: string;
-}): Promise<Template> {
+  paymentMethod?: string | null;
+  note?: string | null;
+  items?: TemplateItem[];
+};
+
+function templateValues(input: TemplateInput) {
+  const name = input.name.trim().slice(0, 80);
+  const merchant = (input.merchant ?? name).trim().slice(0, 120);
+  const amount = Math.round(input.amount);
+  const tax = Math.max(0, Math.round(input.tax ?? 0));
+  const subtotal = input.subtotal == null ? amount - tax : Math.round(input.subtotal);
+  if (
+    !name || !merchant || !input.walletId || !Number.isFinite(amount) || amount <= 0 || amount > MAX_AMOUNT ||
+    !Number.isFinite(subtotal) || subtotal < 0 || subtotal > MAX_AMOUNT || tax > MAX_AMOUNT
+  ) {
+    throw new Error('Isi nama template, toko, nominal, dan dompet.');
+  }
+  const items = normalizeTemplateItems(input.items);
+  const taxRate = input.taxRate === 10 || input.taxRate === 12 ? input.taxRate : 0;
+  return [
+    name,
+    merchant,
+    amount,
+    subtotal,
+    tax,
+    taxRate,
+    input.category.trim() || 'Lain-lain',
+    input.walletId,
+    input.paymentMethod?.trim().slice(0, 50) || null,
+    input.note?.trim().slice(0, 500) || null,
+    JSON.stringify(items),
+  ] as const;
+}
+
+export async function createTemplate(input: TemplateInput): Promise<Template> {
   const db = await getDb();
   const id = newId('tpl');
+  const values = templateValues(input);
   await db.runAsync(
-    'INSERT INTO templates (id, name, amount, category, wallet_id, sort_order, created_at) VALUES (?, ?, ?, ?, ?, 0, ?)',
-    [id, input.name.trim(), Math.round(input.amount), input.category, input.walletId, now()],
+    `INSERT INTO templates (id, name, merchant, amount, subtotal, tax, tax_rate, category, wallet_id,
+       payment_method, note, items_json, sort_order, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+    [id, ...values, now()],
   );
-  const row = await db.getFirstAsync<Template>(`SELECT ${TEMPLATE_COLUMNS} FROM templates WHERE id = ?`, [id]);
+  const row = await getTemplate(id);
   if (!row) throw new Error('Gagal menyimpan template');
   return row;
+}
+
+export async function updateTemplate(id: string, input: TemplateInput): Promise<void> {
+  const db = await getDb();
+  const values = templateValues(input);
+  const result = await db.runAsync(
+    `UPDATE templates SET name = ?, merchant = ?, amount = ?, subtotal = ?, tax = ?, tax_rate = ?,
+       category = ?, wallet_id = ?, payment_method = ?, note = ?, items_json = ? WHERE id = ?`,
+    [...values, id],
+  );
+  if (result.changes === 0) throw new Error('Template tidak ditemukan.');
 }
 
 export async function deleteTemplate(id: string): Promise<void> {
@@ -830,5 +908,3 @@ export async function createDemoData(): Promise<void> {
     });
   }
 }
-
-

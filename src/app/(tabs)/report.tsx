@@ -6,6 +6,7 @@ import { ScrollView, View } from 'react-native';
 import { ExpenseRow } from '@/components/expense-row';
 import { ShareSummary } from '@/components/share-summary';
 import { shareMonthlyPdf } from '@/receipt/monthly';
+import { normalizeStampColor, normalizeStampShape, parseSignaturePaths } from '@/lib/brand';
 import {
   categoryTrend,
   dailyTotals,
@@ -32,6 +33,7 @@ import { AppButton, Card, Chip, PressableScale, Screen, SectionTitle, Txt } from
 import { Sheet } from '@/ui/sheet';
 import { CalendarHeatmap, CategoryDonut, MonthBarChart } from '@/ui/charts';
 import { CategoryIcon } from '@/ui/category-icon';
+import { brandStampDataUri, brandStampUri } from '@/storage/images';
 
 function monthBounds(key: string): { from: string; to: string } {
   const [y, m] = key.split('-').map(Number);
@@ -124,6 +126,7 @@ export default function ReportScreen() {
   const sharePdf = async () => {
     setPdfBusy(true);
     try {
+      const stampImageData = await brandStampDataUri();
       await shareMonthlyPdf({
         name: settings.nama,
         monthLabel: monthLabel(month),
@@ -137,6 +140,11 @@ export default function ReportScreen() {
           color: categoryDefs.find((def) => def.name === row.category)?.color ?? colorForCategory(row.category),
         })),
         merchants: merchants.map((row) => ({ merchant: row.merchant, total: row.total, count: row.count })),
+        signaturePaths: parseSignaturePaths(settings.signature_paths),
+        stampLabel: settings.stamp_label,
+        stampShape: normalizeStampShape(settings.stamp_shape),
+        stampColor: normalizeStampColor(settings.stamp_color),
+        stampImageData,
       });
     } catch (error) {
       showAlert('Gagal membuat PDF', (error as Error).message);
@@ -208,8 +216,8 @@ export default function ReportScreen() {
     <Screen edges={['top']} withTabs>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingTop: space.sm }}>
         <View style={{ flex: 1 }}>
-          <Txt variant="small" color={theme.textMuted}>
-            Analisis
+          <Txt variant="label" color={theme.accent} style={{ letterSpacing: 1.3 }}>
+            BUKU KAS · ANALISIS
           </Txt>
           <Txt variant="display" style={{ fontSize: 28 }}>
             Laporan
@@ -246,33 +254,33 @@ export default function ReportScreen() {
         ))}
       </ScrollView>
 
-      <View style={{ backgroundColor: theme.primaryDeep, borderRadius: radii.xxl, padding: space.xl, gap: 6 }}>
-        <Txt variant="label" color="#9DBDB2">
-          {monthLabel(month)}
+      <View style={{ backgroundColor: theme.card, borderRadius: radii.xl, padding: space.xl, gap: 6, borderWidth: 1, borderColor: theme.border, borderLeftWidth: 4, borderLeftColor: theme.accent }}>
+        <Txt variant="label" color={theme.textMuted}>
+          HALAMAN · {monthLabel(month).toUpperCase()}
         </Txt>
-        <Txt variant="display" color="#FFFFFF" style={{ letterSpacing: -1 }}>
+        <Txt variant="display" color={theme.text} style={{ letterSpacing: -1 }}>
           {formatRupiah(summary.total)}
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
           {delta != null ? (
             <View
               style={{
-                backgroundColor: delta > 0 ? 'rgba(240,168,60,0.18)' : 'rgba(255,255,255,0.12)',
+                backgroundColor: delta > 0 ? theme.accentSoft : theme.cardAlt,
                 paddingHorizontal: 10,
                 paddingVertical: 5,
                 borderRadius: 999,
               }}>
-              <Txt variant="small" color={delta > 0 ? '#F0A83C' : '#CDE7DE'} style={{ fontWeight: '700' }}>
+              <Txt variant="small" color={delta > 0 ? theme.warning : theme.primary} style={{ fontWeight: '700' }}>
               {delta > 0 ? '↑' : '↓'} {Math.abs(Math.round(delta * 100))}% vs bulan lalu
               </Txt>
             </View>
           ) : null}
-          <Txt variant="small" color="#9DBDB2">
+          <Txt variant="small" color={theme.textMuted}>
             {summary.count} catatan · rata-rata {formatRupiah(dailyAverage)}/hari
           </Txt>
         </View>
         {isCurrent ? (
-          <Txt variant="small" color="#9DBDB2">
+          <Txt variant="small" color={theme.textMuted}>
             Perkiraan akhir bulan {formatRupiah(projection)}
           </Txt>
         ) : null}
@@ -598,9 +606,13 @@ export default function ReportScreen() {
         total={summary.total}
         count={summary.count}
         categories={cats.slice(0, 3).map((row) => ({ label: row.category, value: row.total }))}
+        signaturePaths={parseSignaturePaths(settings.signature_paths)}
+        signatureName={settings.nama}
+        stampLabel={settings.stamp_label || 'TERCATAT'}
+        stampShape={normalizeStampShape(settings.stamp_shape)}
+        stampColor={normalizeStampColor(settings.stamp_color)}
+        stampImageUri={brandStampUri()}
       />
     </Screen>
   );
 }
-
-

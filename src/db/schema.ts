@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /**
  * Semua migrasi berurutan. Tambah entri baru di akhir; jangan ubah entri lama,
@@ -157,5 +157,16 @@ export const MIGRATIONS: string[][] = [
       created_at TEXT NOT NULL
     );`,
     `CREATE INDEX IF NOT EXISTS idx_recurring_wallet ON recurring(wallet_id);`,
+  ],
+  [
+    `ALTER TABLE templates ADD COLUMN merchant TEXT NOT NULL DEFAULT '';`,
+    `ALTER TABLE templates ADD COLUMN subtotal INTEGER;`,
+    `ALTER TABLE templates ADD COLUMN tax INTEGER NOT NULL DEFAULT 0;`,
+    `ALTER TABLE templates ADD COLUMN tax_rate INTEGER NOT NULL DEFAULT 0;`,
+    `ALTER TABLE templates ADD COLUMN payment_method TEXT;`,
+    `ALTER TABLE templates ADD COLUMN note TEXT;`,
+    `ALTER TABLE templates ADD COLUMN items_json TEXT NOT NULL DEFAULT '[]';`,
+    `UPDATE templates SET merchant = name WHERE merchant = '';`,
+    `UPDATE templates SET subtotal = amount WHERE subtotal IS NULL;`,
   ],
 ];

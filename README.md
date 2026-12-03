@@ -25,21 +25,28 @@ Data di HP (SQLite), tanpa akun, tanpa cloud. Pembacaan struk memakai OCR di per
 | Cetak struk gaya kasir (PDF / gambar / print) | selesai |
 | CSV untuk Excel | selesai |
 | Backup/restore ZIP, sampah, hapus lembut | selesai |
-| Kategori custom, kunci aplikasi, mode gelap | selesai |
+| Kategori custom, kunci aplikasi, tema gelap/terang/ikut perangkat | selesai |
 | Laporan: tren 6 bulan, donut kategori, heatmap kalender, top merchant, insight | selesai |
 | Anggaran per kategori + progres | selesai |
-| Template cepat, autocomplete merchant, ingat kategori | selesai |
+| Template transaksi lengkap + autocomplete merchant + ingat kategori | selesai |
 | Galeri struk, foto beruntun, kartu ringkasan bagikan | selesai |
 | PDF bulanan, filter lanjutan, sembunyikan nominal | selesai |
-| Tema Midnight Ember (gradien + permukaan berlapis) | selesai |
+| Palet kertas gelap, tinta krem, dan aksen tembaga | selesai |
+| Tampilan Buku Kas: dark default, light/system, kertas + tinta | selesai |
+| Baris ledger di Beranda, angka tabular, cap Tercatat/Lunas/Tutup Buku | selesai |
+| Animasi cap, angka, grafik, sheet, tombol; patuhi Reduce Motion | selesai |
 | Dialog, sheet, toast, toggle buatan sendiri (tanpa Alert bawaan) | selesai |
 | Tur spotlight menyorot UI asli | selesai |
 | Drill-down grafik: bulan, kategori, tanggal | selesai |
 | Target bulanan + streak + notifikasi dalam aplikasi | selesai |
 | Tagihan rutin + tandai bayar | selesai |
 | Rekap mingguan yang bisa dibagikan | selesai |
+| Tanda tangan gambar sendiri + stempel teks/foto personal | selesai |
+| Tanda tangan/stempel pada PDF dan kartu rekap | selesai |
+| Template lengkap: toko, item, subtotal/pajak, kategori, dompet, metode bayar, catatan | selesai |
+| Simpan transaksi jadi template; backup/restore template + gambar stempel | selesai |
 | Deteksi duplikat, sapu file yatim, migrasi DB | selesai |
-| Tes: parser 13 fixture, uang, tanggal, migrasi SQL | 23 tes lulus |
+| Tes: parser, uang, tanggal, tema, template, migrasi, sanitasi identitas | 34 tes lulus |
 
 ## Menjalankan
 

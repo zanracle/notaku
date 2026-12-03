@@ -2,10 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle } from 'react-native-svg';
 
-import { ExpenseRow } from '@/components/expense-row';
 import { CoachMarks } from '@/components/coach-marks';
 import { WalletFormSheet } from '@/components/wallet-picker';
 import {
@@ -46,6 +44,8 @@ import { CategoryIcon } from '@/ui/category-icon';
 import { AnimatedMoney } from '@/ui/animated-number';
 import { Sheet } from '@/ui/sheet';
 import { showToast } from '@/ui/dialog';
+import { StampMark } from '@/ui/stamp';
+import { useReducedMotion } from '@/ui/motion';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const RING_R = 28;
@@ -70,6 +70,8 @@ export default function HomeScreen() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [alerts, setAlerts] = useState<{ id: string; title: string; body: string; tone: 'warning' | 'danger' | 'success' }[]>([]);
   const [recurring, setRecurring] = useState<Recurring[]>([]);
+  const [stampedExpenseId, setStampedExpenseId] = useState<string | null>(null);
+  const reduceMotion = useReducedMotion();
   const quickRef = useRef<any>(null);
   const walletRef = useRef<any>(null);
 
@@ -174,15 +176,26 @@ export default function HomeScreen() {
   const quickAdd = async (template: Template) => {
     const target = wallets.find((wallet) => wallet.id === template.walletId) ?? wallets[0];
     if (!target) return;
-    await createExpense({
-      walletId: target.id,
-      merchant: template.name,
-      date: todayISO(),
-      amount: template.amount,
-      category: template.category,
-      source: 'manual',
-    });
-    await load();
+    try {
+      const expense = await createExpense({
+        walletId: target.id,
+        merchant: template.merchant,
+        date: todayISO(),
+        amount: template.amount,
+        subtotal: template.subtotal,
+        tax: template.tax,
+        category: template.category,
+        note: template.note,
+        paymentMethod: template.paymentMethod,
+        source: 'manual',
+        items: template.items,
+      });
+      setStampedExpenseId(expense.id);
+      showToast(`${template.name} tercatat`, 'success');
+      load().catch(() => showToast('Tercatat, daftar belum diperbarui', 'default'));
+    } catch (error) {
+      showToast((error as Error).message || 'Template gagal dicatat', 'danger');
+    }
   };
 
   useFocusEffect(
@@ -204,16 +217,17 @@ export default function HomeScreen() {
   const ringFill = Math.min(1, ratio);
   const ringValue = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(ringValue, { toValue: ringFill, duration: 700, useNativeDriver: false }).start();
-  }, [ringValue, ringFill]);
+    if (reduceMotion) ringValue.setValue(ringFill);
+    else Animated.timing(ringValue, { toValue: ringFill, duration: 700, useNativeDriver: false }).start();
+  }, [ringValue, ringFill, reduceMotion]);
   const ringOffset = ringValue.interpolate({ inputRange: [0, 1], outputRange: [RING_C, 0] });
 
   return (
     <Screen edges={['top']} withTabs>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: space.sm }}>
         <View style={{ flex: 1 }}>
-          <Txt variant="small" color={theme.textMuted}>
-            {first ? `Halo, ${first}` : 'Selamat datang'}
+          <Txt variant="label" color={theme.accent} style={{ letterSpacing: 1.4 }}>
+            BUKU KAS · {monthLabel(currentMonthKey()).toUpperCase()}
           </Txt>
           <Txt variant="display">NotaKu</Txt>
           {streak > 0 ? (
@@ -224,14 +238,15 @@ export default function HomeScreen() {
               </Txt>
             </View>
           ) : null}
+          {first ? <Txt variant="small" color={theme.textMuted}>{first}</Txt> : null}
         </View>
         <PressableScale
           onPress={() => setNotifOpen(true)}
           haptic="selection"
           accessibilityLabel="Notifikasi"
           style={{
-            width: 42,
-            height: 42,
+            width: 44,
+            height: 44,
             borderRadius: 15,
             backgroundColor: theme.card,
             borderWidth: 1,
@@ -273,38 +288,38 @@ export default function HomeScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Txt variant="section" color="#F0A83C">
+          <Txt variant="section" color={theme.accent}>
             {(settings.nama || 'N').trim().charAt(0).toUpperCase()}
           </Txt>
         </PressableScale>
       </View>
 
       <PressableScale onPress={() => router.push('/(tabs)/report')} haptic="light">
-        <LinearGradient
-          colors={theme.gradientHero}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
+        <View
           style={{
-            borderRadius: radii.xxl,
+            backgroundColor: theme.card,
+            borderRadius: radii.xl,
             padding: space.xl,
             gap: space.sm,
             overflow: 'hidden',
             borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.08)',
+            borderColor: theme.border,
+            borderLeftWidth: 4,
+            borderLeftColor: theme.accent,
           }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View style={{ flex: 1, gap: space.sm }}>
-              <Txt variant="label" color="#9DBDB2">
-                Pengeluaran {monthLabel(currentMonthKey())}
+              <Txt variant="label" color={theme.textMuted}>
+                TOTAL KELUAR · HALAMAN 01
               </Txt>
-              <AnimatedMoney value={month.total} color="#FFFFFF" style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.7 }} />
+              <AnimatedMoney value={month.total} color={theme.text} style={{ fontSize: 27, fontWeight: '800', letterSpacing: -0.7 }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-                <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                  <Txt variant="small" color="#CDE7DE" style={{ fontWeight: '700' }}>
+                <View style={{ backgroundColor: theme.cardAlt, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                  <Txt variant="small" color={theme.text} style={{ fontWeight: '700' }}>
                     {month.count} struk
                   </Txt>
                 </View>
-                <Txt variant="small" color="#9DBDB2">
+                <Txt variant="small" color={theme.textMuted}>
                   rata-rata {formatRupiahCompact(month.count ? Math.round(month.total / month.count) : 0)}
                 </Txt>
               </View>
@@ -312,7 +327,7 @@ export default function HomeScreen() {
             {target > 0 ? (
               <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
                 <Svg width={68} height={68} style={{ position: 'absolute' }}>
-                  <Circle cx={34} cy={34} r={RING_R} stroke="rgba(255,255,255,0.14)" strokeWidth={6} fill="none" />
+                  <Circle cx={34} cy={34} r={RING_R} stroke={theme.border} strokeWidth={6} fill="none" />
                   <AnimatedCircle
                     cx={34}
                     cy={34}
@@ -326,7 +341,7 @@ export default function HomeScreen() {
                     transform="rotate(-90 34 34)"
                   />
                 </Svg>
-                <Txt style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>{Math.round(ratio * 100)}%</Txt>
+                <Txt style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>{Math.round(ratio * 100)}%</Txt>
               </View>
             ) : null}
           </View>
@@ -339,90 +354,84 @@ export default function HomeScreen() {
                     width: '100%',
                     height: Math.max(5, Math.round((bar.total / maxDaily) * 34)),
                     borderRadius: 4,
-                    backgroundColor: index === 6 ? theme.accent : 'rgba(255,255,255,0.22)',
+                    backgroundColor: index === 6 ? theme.accent : theme.cardAlt,
                   }}
                 />
               </View>
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
               {formatDayMonth(bars[0].date)}
             </Txt>
-            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
               Hari ini
             </Txt>
           </View>
 
           {target > 0 ? (
-            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
+            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
               {formatRupiah(Math.max(0, target - month.total))} sisa dari target bulan ini
             </Txt>
           ) : null}
-        </LinearGradient>
+        </View>
       </PressableScale>
 
       <View ref={quickRef} collapsable={false} style={{ flexDirection: 'row', gap: space.md }}>
         <PressableScale
           onPress={() => router.push('/capture')}
           haptic="medium"
-          style={{ flex: 1, borderRadius: radii.xxl, overflow: 'hidden' }}>
-          <LinearGradient
-            colors={['#0E7C5F', '#1FA58A']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden' }}>
+          <View
+            style={{ backgroundColor: theme.primary, padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
             <View
               style={{
                 width: 40,
                 height: 40,
                 borderRadius: 14,
-                backgroundColor: 'rgba(255,255,255,0.2)',
+                backgroundColor: 'rgba(255,255,255,0.18)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Ionicons name="camera" size={20} color="#FFFFFF" />
+              <Ionicons name="camera" size={20} color={theme.onPrimary} />
             </View>
             <View style={{ gap: 2 }}>
-              <Txt variant="section" color="#FFFFFF">
+              <Txt variant="section" color={theme.onPrimary}>
                 Foto struk
               </Txt>
-              <Txt variant="small" color="#D6F5EC">
+              <Txt variant="small" color={theme.onPrimary}>
                 Dibaca otomatis
               </Txt>
             </View>
-          </LinearGradient>
+          </View>
         </PressableScale>
 
         <PressableScale
           onPress={() => router.push('/review')}
           haptic="medium"
-          style={{ flex: 1, borderRadius: radii.xxl, overflow: 'hidden' }}>
-          <LinearGradient
-            colors={['#F0A86A', '#D9813C']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden' }}>
+          <View
+            style={{ backgroundColor: theme.accent, padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
             <View
               style={{
                 width: 40,
                 height: 40,
                 borderRadius: 14,
-                backgroundColor: 'rgba(7,35,28,0.16)',
+                backgroundColor: 'rgba(7,35,28,0.14)',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}>
-              <Ionicons name="create" size={20} color="#07231C" />
+              <Ionicons name="create" size={20} color={theme.primaryDeep} />
             </View>
             <View style={{ gap: 2 }}>
-              <Txt variant="section" color="#07231C">
+              <Txt variant="section" color={theme.primaryDeep}>
                 Input manual
               </Txt>
-              <Txt variant="small" color="#2A1D10">
+              <Txt variant="small" color={theme.primaryDeep}>
                 Isi sendiri
               </Txt>
             </View>
-          </LinearGradient>
+          </View>
         </PressableScale>
       </View>
 
@@ -535,7 +544,7 @@ export default function HomeScreen() {
                 <PressableScale
                   key={template.id}
                   onPress={() => quickAdd(template)}
-                  haptic="light"
+                  haptic="none"
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
@@ -684,16 +693,54 @@ export default function HomeScreen() {
             />
           </Card>
         ) : (
-          <Card padded={false} style={{ paddingVertical: 4 }}>
+          <Card padded={false} style={{ paddingVertical: 0, overflow: 'hidden' }}>
+            <View style={{ flexDirection: 'row', paddingHorizontal: space.lg, paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <Txt variant="label" color={theme.textMuted} style={{ width: 52, fontSize: 9 }}>TGL</Txt>
+              <Txt variant="label" color={theme.textMuted} style={{ flex: 1, fontSize: 9 }}>KETERANGAN</Txt>
+              <Txt variant="label" color={theme.textMuted} style={{ fontSize: 9 }}>NOMINAL</Txt>
+            </View>
             {recent.map((expense, index) => (
               <View key={expense.id}>
                 {index > 0 ? (
-                  <View style={{ height: 1, backgroundColor: theme.border, marginLeft: 68 }} />
+                  <View style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: theme.border, marginLeft: space.lg }} />
                 ) : null}
-                <ExpenseRow
-                  expense={expense}
+                <PressableScale
                   onPress={() => router.push({ pathname: '/review', params: { expenseId: expense.id } })}
-                />
+                  haptic="light"
+                  accessibilityLabel={`${expense.merchant}, ${formatRupiah(expense.amount)}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg, paddingVertical: space.md }}>
+                  <View style={{ width: 44, alignItems: 'flex-start', gap: 1 }}>
+                    <Txt style={{ color: theme.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] }}>
+                      {expense.date.slice(-2)}
+                    </Txt>
+                    <Txt variant="small" color={theme.textMuted} style={{ fontSize: 9 }}>
+                      {formatDayMonth(expense.date).split(' ')[1]}
+                    </Txt>
+                  </View>
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: radii.md,
+                      backgroundColor: `${categoryDefs.find((item) => item.name === expense.category)?.color ?? theme.primary}22`,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}>
+                    <CategoryIcon
+                      icon={categoryDefs.find((item) => item.name === expense.category)?.icon ?? 'tag'}
+                      color={categoryDefs.find((item) => item.name === expense.category)?.color ?? theme.primary}
+                      size={18}
+                    />
+                  </View>
+                  <View style={{ flex: 1, gap: 1 }}>
+                    <Txt variant="small" style={{ fontWeight: '700' }} numberOfLines={1}>{expense.merchant}</Txt>
+                    <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }} numberOfLines={1}>{expense.category}</Txt>
+                    {stampedExpenseId === expense.id ? <StampMark label="TERCATAT" triggerKey={expense.id} tone="primary" /> : null}
+                  </View>
+                  <Txt variant="amount" style={{ fontSize: 13, textAlign: 'right' }} numberOfLines={1}>
+                    {formatRupiah(expense.amount)}
+                  </Txt>
+                </PressableScale>
               </View>
             ))}
           </Card>

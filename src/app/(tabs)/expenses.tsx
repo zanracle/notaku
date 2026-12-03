@@ -238,7 +238,7 @@ export default function ExpensesScreen() {
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Ionicons name="options-outline" size={20} color={activeFilters > 0 ? '#FFFFFF' : theme.textMuted} />
+          <Ionicons name="options-outline" size={20} color={activeFilters > 0 ? theme.onPrimary : theme.textMuted} />
         </PressableScale>
       </View>
 

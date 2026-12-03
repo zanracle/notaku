@@ -13,6 +13,7 @@ import {
   AppButton,
   Badge,
   Card,
+  Chip,
   Divider,
   ListRow,
   PressableScale,
@@ -88,6 +89,39 @@ export default function SettingsScreen() {
           Edit
         </Txt>
       </PressableScale>
+
+      <SectionTitle>Tampilan</SectionTitle>
+      <Card style={{ gap: space.md }}>
+        <Txt variant="small" color={theme.textMuted}>
+          Gelap jadi tampilan awal NotaKu. Kamu bisa ubah kapan saja.
+        </Txt>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {([
+            ['dark', 'Gelap'],
+            ['light', 'Terang'],
+            ['system', 'Ikut perangkat'],
+          ] as const).map(([mode, label]) => (
+            <Chip
+              key={mode}
+              label={label}
+              selected={(settings.theme_mode || 'dark') === mode}
+              onPress={() => set('theme_mode', mode)}
+            />
+          ))}
+        </View>
+      </Card>
+
+      <SectionTitle>Identitas</SectionTitle>
+      <Card padded={false} style={{ paddingHorizontal: space.lg }}>
+        <ListRow
+          icon="create"
+          iconColor={theme.warning}
+          iconBg={theme.accentSoft}
+          title="Tanda tangan & stempel"
+          subtitle="Pakai identitasmu di laporan dan rekap"
+          onPress={() => router.push('/pengaturan/identitas')}
+        />
+      </Card>
 
       <SectionTitle>Keuangan</SectionTitle>
       <Card padded={false} style={{ paddingHorizontal: space.lg }}>
@@ -238,7 +272,7 @@ export default function SettingsScreen() {
       <SectionTitle>Tentang</SectionTitle>
       <Card style={{ gap: space.xs }}>
         <Txt variant="body" style={{ fontWeight: '600' }}>
-          NotaKu 1.1.0
+          NotaKu 2.2.0
         </Txt>
         <Txt variant="small" color={theme.textMuted}>
           Data tersimpan di HP ini. Tidak ada akun, tidak ada cloud.
@@ -264,4 +298,3 @@ export default function SettingsScreen() {
     </Screen>
   );
 }
-

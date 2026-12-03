@@ -5,6 +5,7 @@ import Svg, { Circle, G } from 'react-native-svg';
 import { formatRupiah } from '@/lib/money';
 import { radii, space, useTheme } from '@/theme';
 import { Txt } from '@/ui/components';
+import { useReducedMotion } from '@/ui/motion';
 
 /* ------------------------------ monthly bars ------------------------------ */
 
@@ -20,15 +21,19 @@ export function MonthBarChart({
   height?: number;
 }) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const max = Math.max(1, ...data.map((d) => d.total));
   const average = data.reduce((sum, d) => sum + d.total, 0) / Math.max(1, data.length);
   const grow = useRef(new Animated.Value(0)).current;
   const signature = data.map((item) => item.total).join(',');
 
   useEffect(() => {
-    grow.setValue(0);
-    Animated.timing(grow, { toValue: 1, duration: 620, useNativeDriver: true }).start();
-  }, [grow, signature]);
+    if (reduceMotion) grow.setValue(1);
+    else {
+      grow.setValue(0);
+      Animated.timing(grow, { toValue: 1, duration: 620, useNativeDriver: true }).start();
+    }
+  }, [grow, reduceMotion, signature]);
 
   return (
     <View style={{ gap: space.sm }}>
@@ -108,15 +113,19 @@ export function CategoryDonut({
   centerBottom?: string;
 }) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
   const appear = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    appear.setValue(0);
-    Animated.timing(appear, { toValue: 1, duration: 520, useNativeDriver: true }).start();
-  }, [appear, total]);
+    if (reduceMotion) appear.setValue(1);
+    else {
+      appear.setValue(0);
+      Animated.timing(appear, { toValue: 1, duration: 520, useNativeDriver: true }).start();
+    }
+  }, [appear, reduceMotion, total]);
 
   let offset = 0;
   const arcs = segments.map((segment, index) => {

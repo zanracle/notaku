@@ -28,6 +28,11 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   last_backup_at: '',
   default_category: 'Lain-lain',
   currency: 'IDR',
+  theme_mode: 'dark',
+  signature_paths: '[]',
+  stamp_label: '',
+  stamp_shape: 'rectangle',
+  stamp_color: '#D98A45',
 };
 
 export const MAX_AMOUNT = 50_000_000;

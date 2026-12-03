@@ -10,6 +10,7 @@ import { ReceiptSheet } from '@/components/receipt-sheet';
 import { WalletPicker } from '@/components/wallet-picker';
 import {
   createExpense,
+  createTemplate,
   ensureDefaultWallet,
   findDuplicate,
   getExpense,
@@ -37,9 +38,10 @@ import { parseReceipt, type ParsedReceipt } from '@/ocr/parse';
 import { saveReceiptPhoto } from '@/storage/images';
 import type { ReceiptData } from '@/receipt/build';
 import { useApp } from '@/state/app';
-import { showAlert } from '@/ui/dialog';
+import { showAlert, showToast } from '@/ui/dialog';
 import { radii, space, useTheme } from '@/theme';
 import { CategoryIcon } from '@/ui/category-icon';
+import { StampMark } from '@/ui/stamp';
 import {
   AppButton,
   Badge,
@@ -79,6 +81,9 @@ export default function ReviewScreen() {
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [category, setCategory] = useState(settings.default_category || 'Lain-lain');
   const [note, setNote] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [templateLabel, setTemplateLabel] = useState('');
+  const [templateBusy, setTemplateBusy] = useState(false);
   const [items, setItems] = useState<DraftItem[]>([]);
   const [photoUri, setPhotoUri] = useState<string | null>(params.photoUri ?? null);
 
@@ -247,6 +252,8 @@ export default function ReviewScreen() {
     setAmount(null);
     setTax(null);
     setNote('');
+    setPaymentMethod('');
+    setTemplateLabel('');
     setItems([]);
     setOcrText(null);
     setAiJson(null);
@@ -282,6 +289,7 @@ export default function ReviewScreen() {
           setTax(expense.tax || null);
           setCategory(expense.category);
           setNote(expense.note ?? '');
+          setPaymentMethod(expense.paymentMethod ?? '');
           setPhotoUri(expense.receiptPath);
           setOcrText(expense.ocrText);
           setAiJson(expense.aiJson);
@@ -360,6 +368,37 @@ export default function ReviewScreen() {
     return null;
   };
 
+  const saveAsTemplate = async () => {
+    if (!merchant.trim() || !amount || !walletId) {
+      showAlert('Template belum lengkap', 'Isi nama toko, nominal, dan pilih dompet dulu.');
+      return;
+    }
+    setTemplateBusy(true);
+    try {
+      await createTemplate({
+        name: templateLabel.trim() || merchant.trim(),
+        merchant: merchant.trim(),
+        amount,
+        subtotal: hasItems ? subtotal : null,
+        tax: tax ?? 0,
+        taxRate,
+        category,
+        walletId,
+        paymentMethod,
+        note,
+        items: items
+          .filter((item) => item.name.trim() && item.price > 0)
+          .map((item) => ({ name: item.name, qty: item.qty || 1, price: item.price })),
+      });
+      showToast('Transaksi disimpan sebagai template', 'success');
+      setTemplateLabel('');
+    } catch (error) {
+      showAlert('Gagal membuat template', (error as Error).message);
+    } finally {
+      setTemplateBusy(false);
+    }
+  };
+
   const persist = async () => {
     setSaving(true);
     try {
@@ -388,6 +427,7 @@ export default function ReviewScreen() {
         tax: tax ?? 0,
         category,
         note: note.trim() || null,
+        paymentMethod: paymentMethod.trim() || null,
         receiptPath,
         thumbPath,
         receiptHash,
@@ -813,6 +853,28 @@ export default function ReviewScreen() {
 
       <Field label="Catatan (opsional)" value={note} onChangeText={setNote} placeholder="Jamuan klien" multiline />
 
+      <Field
+        label="Metode bayar (opsional)"
+        value={paymentMethod}
+        onChangeText={setPaymentMethod}
+        placeholder="QRIS, tunai, kartu…"
+      />
+      <Field
+        label="Nama template (opsional)"
+        value={templateLabel}
+        onChangeText={setTemplateLabel}
+        placeholder={merchant.trim() || 'Contoh: Kopi pagi'}
+        hint="Simpan data ini untuk transaksi yang sering diulang."
+      />
+      <AppButton
+        title="Simpan sebagai template"
+        icon="bookmark-outline"
+        variant="secondary"
+        loading={templateBusy}
+        disabled={!merchant.trim() || !amount || !walletId}
+        onPress={saveAsTemplate}
+      />
+
       {existing ? <AppButton title="Hapus catatan" variant="ghost" icon="trash-outline" onPress={remove} /> : null}
 
       {receiptData ? (
@@ -828,7 +890,7 @@ export default function ReviewScreen() {
         <View style={{ flex: 1, backgroundColor: theme.overlay, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
           <View style={{ backgroundColor: theme.card, borderRadius: radii.xxl, padding: space.xl, gap: space.md, width: '100%', maxWidth: 380 }}>
             <View style={{ alignItems: 'center', gap: space.sm }}>
-              <Ionicons name="checkmark-circle" size={44} color={theme.primary} />
+              <StampMark label="TERCATAT" active={saved !== null} triggerKey={saved?.id} tone="primary" haptic={false} />
               <Txt variant="title">Tersimpan</Txt>
               <Txt variant="small" color={theme.textMuted} style={{ textAlign: 'center' }}>
                 {merchant} · {formatRupiah(amount ?? 0)}
@@ -888,10 +950,6 @@ export default function ReviewScreen() {
     </Screen>
   );
 }
-
-
-
-
 
 
 

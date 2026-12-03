@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter , useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -30,6 +30,7 @@ import {
 import { CategoryIcon } from '@/ui/category-icon';
 import { showToast } from '@/ui/dialog';
 import { Sheet } from '@/ui/sheet';
+import { StampMark } from '@/ui/stamp';
 
 export default function RecurringScreen() {
   const theme = useTheme();
@@ -43,16 +44,18 @@ export default function RecurringScreen() {
   const [category, setCategory] = useState(settings.default_category || 'Makan');
   const [walletId, setWalletId] = useState<string | null>(null);
   const [day, setDay] = useState('1');
+  const [justPaid, setJustPaid] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [rows, walletRows] = await Promise.all([listRecurring(), listWallets()]);
     setItems(rows);
     setWallets(walletRows);
-    if (!walletId) setWalletId(walletRows[0]?.id ?? null);
-  }, [walletId]);
+    setWalletId((current) => current ?? walletRows[0]?.id ?? null);
+  }, []);
 
   useFocusEffect(
-    useCallback(() => {
+      useCallback(() => {
+      setJustPaid(null);
       load().catch(() => undefined);
     }, [load]),
   );
@@ -119,17 +122,13 @@ export default function RecurringScreen() {
               </View>
 
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <View
-                  style={{
-                    paddingHorizontal: 9,
-                    paddingVertical: 4,
-                    borderRadius: 999,
-                    backgroundColor: paid ? theme.mint : theme.accentSoft,
-                  }}>
-                  <Txt variant="small" color={paid ? theme.primary : theme.warning} style={{ fontWeight: '700', fontSize: 10 }}>
-                    {paid ? 'Sudah dibayar' : 'Belum dibayar'}
-                  </Txt>
-                </View>
+                {paid ? (
+                  <StampMark label="LUNAS" tone="primary" triggerKey={item.lastPaidMonth ?? item.id} animated={justPaid === item.id} haptic={false} />
+                ) : (
+                  <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, backgroundColor: theme.accentSoft }}>
+                    <Txt variant="small" color={theme.warning} style={{ fontWeight: '700', fontSize: 10 }}>Belum dibayar</Txt>
+                  </View>
+                )}
                 <View style={{ flex: 1 }} />
                 {!paid ? (
                   <AppButton
@@ -137,6 +136,7 @@ export default function RecurringScreen() {
                     compact
                     onPress={async () => {
                       await payRecurring(item);
+                      setJustPaid(item.id);
                       showToast('Tagihan dicatat sebagai pengeluaran', 'success');
                       await load();
                     }}

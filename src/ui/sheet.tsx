@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { radii, space, useTheme } from '@/theme';
 import { Txt } from '@/ui/components';
+import { useReducedMotion } from '@/ui/motion';
 
 /**
  * Bottom sheet dengan gerak spring dan backdrop bertahap.
@@ -30,23 +31,25 @@ export function Sheet({
   scroll?: boolean;
 }) {
   const theme = useTheme();
+  const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const progress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    Animated.spring(progress, {
+    if (reduceMotion) progress.setValue(visible ? 1 : 0);
+    else Animated.spring(progress, {
       toValue: visible ? 1 : 0,
       damping: 22,
       stiffness: 240,
       mass: 0.9,
       useNativeDriver: true,
     }).start();
-  }, [visible, progress]);
+  }, [visible, progress, reduceMotion]);
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
-    outputRange: [height * 0.6, 0],
+    outputRange: [reduceMotion ? 0 : height * 0.6, 0],
   });
   const backdrop = progress.interpolate({ inputRange: [0, 1], outputRange: [0, 1] });
 

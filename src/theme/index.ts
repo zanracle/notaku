@@ -1,22 +1,26 @@
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { useColorScheme } from 'react-native';
 
-export type ThemeMode = 'light' | 'dark';
+import { resolveThemeMode, type ThemeMode } from './mode';
+
+export type { ThemeMode } from './mode';
+export type ThemePreference = ThemeMode | 'system';
 
 const light = {
   mode: 'light' as ThemeMode,
-  bg: '#F5F0E6',
-  bgDeep: '#ECE3D3',
-  card: '#FFFFFF',
-  cardAlt: '#EFE7D8',
-  text: '#101A16',
-  textMuted: '#6B7A72',
-  border: '#E3D9C8',
+  bg: '#F4EDDF',
+  bgDeep: '#E8DDC9',
+  card: '#FFFCF5',
+  cardAlt: '#EFE5D3',
+  text: '#19231C',
+  textMuted: '#69766D',
+  border: '#D8CEBC',
   primary: '#0E7C5F',
   primaryDeep: '#07231C',
   onPrimary: '#FFFFFF',
   accent: '#D98A45',
   accentSoft: '#F8E8D5',
-  mint: '#DCEFE7',
+  mint: '#DDEBE1',
   danger: '#B5401F',
   dangerSoft: '#FBE4DC',
   success: '#0E7C5F',
@@ -25,37 +29,31 @@ const light = {
   warningSoft: '#F8E8D5',
   overlay: 'rgba(6,20,16,0.55)',
   shadow: '0 12px 28px rgba(10,26,20,0.10)',
-  gradientHero: ['#07231C', '#0E5C48'] as [string, string],
-  gradientAccent: ['#F0A86A', '#D9813C'] as [string, string],
-  glow: 'rgba(45,212,191,0.18)',
 };
 
 const dark: typeof light = {
   mode: 'dark',
-  bg: '#07120F',
-  bgDeep: '#040C09',
-  card: '#0F1F1A',
-  cardAlt: '#162A23',
-  text: '#EDF4EF',
-  textMuted: '#8FA79C',
-  border: '#1E352C',
-  primary: '#2DD4BF',
-  primaryDeep: '#04100C',
-  onPrimary: '#052E26',
-  accent: '#E8A15C',
-  accentSoft: '#2A1D10',
-  mint: '#123B31',
+  bg: '#0A0D0B',
+  bgDeep: '#050806',
+  card: '#121714',
+  cardAlt: '#1A201B',
+  text: '#F2E9D8',
+  textMuted: '#A6A091',
+  border: '#2A312B',
+  primary: '#78C4A0',
+  primaryDeep: '#09110D',
+  onPrimary: '#07120D',
+  accent: '#D98A45',
+  accentSoft: '#2B2117',
+  mint: '#173328',
   danger: '#F58B6B',
   dangerSoft: '#3A1B12',
-  success: '#2DD4BF',
-  successSoft: '#123B31',
-  warning: '#E8A15C',
-  warningSoft: '#2A1D10',
+  success: '#78C4A0',
+  successSoft: '#173328',
+  warning: '#D98A45',
+  warningSoft: '#2B2117',
   overlay: 'rgba(0,0,0,0.66)',
   shadow: '0 14px 34px rgba(0,0,0,0.45)',
-  gradientHero: ['#04140F', '#0B4436'] as [string, string],
-  gradientAccent: ['#F2B37A', '#C9772F'] as [string, string],
-  glow: 'rgba(45,212,191,0.22)',
 };
 
 export type Theme = typeof light;
@@ -66,9 +64,21 @@ export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, xxxl: 36 }
 export const categoryColors = ['#F0A83C', '#E4572E', '#4C8DF6', '#2DD4BF', '#A78BFA', '#22C7C7'];
 export const walletColors = ['#E4572E', '#4C8DF6', '#2DD4BF', '#E8A15C', '#A78BFA', '#22C7C7'];
 
+const ThemeContext = createContext<Theme | null>(null);
+
+export function AppThemeProvider({ preference, children }: { preference?: string; children: ReactNode }) {
+  const systemScheme = useColorScheme();
+  const mode = resolveThemeMode(preference, systemScheme === 'light' ? 'light' : systemScheme === 'dark' ? 'dark' : null);
+  return createElement(ThemeContext.Provider, { value: mode === 'dark' ? dark : light }, children);
+}
+
 export function useTheme(): Theme {
-  const scheme = useColorScheme();
-  return scheme === 'dark' ? dark : light;
+  const selected = useContext(ThemeContext);
+  const systemScheme = useColorScheme();
+  if (selected) return selected;
+  return resolveThemeMode('system', systemScheme === 'light' ? 'light' : systemScheme === 'dark' ? 'dark' : null) === 'dark'
+    ? dark
+    : light;
 }
 
 /** Warna stabil per kategori, bukan acak, supaya chart tidak berubah tiap render. */

@@ -92,4 +92,18 @@ Build v1.2.0 lewat GitHub Actions, arm64, R8, di bawah 50 MB.
 - Tagihan rutin (migrasi v4): tambah, tandai bayar (langsung jadi pengeluaran), muncul di Beranda.
 - Rekap mingguan dengan kartu bagikan.
 - Animasi: angka berputar, bar tumbuh, donut muncul, sheet spring, tombol kamera di tengah.
-- 24 tes tetap lulus; build arm64 di bawah 50 MB.
+- 24 tes tetap lulus; APK 47,52 MiB.
+
+## v2.2.0 (2026-12-03)
+
+- Identitas Buku Kas: kertas/tinta, dark sebagai default, opsi terang dan ikut perangkat.
+- Beranda jadi buku kas: header periode, halaman ledger, nominal tabular; Laporan dan Tutup Buku ikut bahasa visual.
+- Cap NotaKu: Tercatat, Lunas, Tutup Buku; animasi/haptic singkat dan dukungan Reduce Motion.
+- Tanda tangan digambar dengan jari; stempel teks vektor atau gambar sendiri/kantor.
+- Tanda tangan dan stempel masuk PDF bulanan serta kartu rekap; gambar stempel ikut backup/restore.
+- Template lengkap: nama template/toko, item, subtotal, pajak 10/12% atau nominal, kategori, dompet, metode bayar, catatan.
+- Simpan transaksi sebagai template; sekali tap dari Beranda membuat catatan lengkap dengan tanggal hari ini.
+- Migrasi v5 menambah kolom template secara aditif; template lama mendapat merchant dan subtotal dari nilai lama.
+- Backup/restore kini membawa template dan stempel; data yang sudah ada tidak ditimpa.
+- Verifikasi: Expo Doctor 20/20, 34 tes, typecheck, lint, dan export Android.
+- Batas rilis berikutnya: APK di bawah 100 MB.

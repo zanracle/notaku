@@ -1,5 +1,5 @@
 import { Directory, File, Paths } from 'expo-file-system';
-import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 
 import { getDb } from '@/db';
 
@@ -57,6 +57,58 @@ export async function saveLogoPhoto(sourceUri: string): Promise<string> {
   const target = new File(dir, 'logo.png');
   await target.write(await new File(compressed.uri).bytes());
   return target.uri;
+}
+
+const BRAND_STAMP_NAME = 'stamp.png';
+const MAX_BRAND_STAMP_BYTES = 8 * 1024 * 1024;
+
+function brandDir(): Directory {
+  const dir = new Directory(Paths.document, 'brand');
+  if (!dir.exists) dir.create({ idempotent: true, intermediates: true });
+  return dir;
+}
+
+export async function saveBrandStampPhoto(sourceUri: string): Promise<string> {
+  const context = ImageManipulator.manipulate(sourceUri, { maxWidth: 1200, maxHeight: 1200 });
+  context.resize({ width: 600, height: null });
+  const image = await (await context.renderAsync()).saveAsync({ compress: 0.9, format: SaveFormat.PNG });
+  const target = new File(brandDir(), BRAND_STAMP_NAME);
+  await target.write(await new File(image.uri).bytes());
+  return target.uri;
+}
+
+export function brandStampUri(): string | null {
+  const file = new File(brandDir(), BRAND_STAMP_NAME);
+  return file.exists ? file.uri : null;
+}
+
+export async function brandStampDataUri(): Promise<string | null> {
+  const file = new File(brandDir(), BRAND_STAMP_NAME);
+  return file.exists ? `data:image/png;base64,${await file.base64()}` : null;
+}
+
+export async function brandStampBytes(): Promise<Uint8Array | null> {
+  const file = new File(brandDir(), BRAND_STAMP_NAME);
+  return file.exists ? file.bytes() : null;
+}
+
+export async function restoreBrandStamp(bytes: Uint8Array): Promise<boolean> {
+  const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+  if (bytes.length < 24 || bytes.length > MAX_BRAND_STAMP_BYTES) return false;
+  if (!pngSignature.every((byte, index) => bytes[index] === byte)) return false;
+  const dimension = (offset: number) => bytes[offset] * 0x1000000 + bytes[offset + 1] * 0x10000 + bytes[offset + 2] * 0x100 + bytes[offset + 3];
+  const width = dimension(16);
+  const height = dimension(20);
+  if (width < 1 || height < 1 || width > 2048 || height > 2048) return false;
+  const target = new File(brandDir(), BRAND_STAMP_NAME);
+  if (target.exists) return false;
+  await target.write(bytes);
+  return true;
+}
+
+export function deleteBrandStampPhoto(): void {
+  const file = new File(brandDir(), BRAND_STAMP_NAME);
+  if (file.exists) file.delete();
 }
 
 /** Hapus file foto milik satu biaya. Dipakai setelah purge, bukan setelah hapus lembut. */

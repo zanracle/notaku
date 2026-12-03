@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { groupDigits, onlyDigits } from '@/lib/money';
 import { radii, space, useTheme, type Theme } from '@/theme';
+import { useReducedMotion } from '@/ui/motion';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -73,6 +74,7 @@ export function PressableScale({
   accessibilityRole?: 'button' | 'link';
 }) {
   const [scale] = useState(() => new RNAnimated.Value(1));
+  const reduceMotion = useReducedMotion();
 
   const animate = (to: number) => {
     RNAnimated.timing(scale, { toValue: to, duration: 110, useNativeDriver: true }).start();
@@ -90,15 +92,15 @@ export function PressableScale({
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
-      onPressIn={() => animate(0.97)}
-      onPressOut={() => animate(1)}
+      onPressIn={() => { if (!reduceMotion) animate(0.97); }}
+      onPressOut={() => { if (!reduceMotion) animate(1); }}
       onPress={() => {
         fire();
         onPress?.();
       }}
       style={[
         style as ViewStyle,
-        { transform: [{ scale }] },
+        reduceMotion ? null : { transform: [{ scale }] },
         disabled ? { opacity: 0.5 } : null,
       ] as never}>
       {children}
@@ -501,7 +503,13 @@ export function Chip({
 }) {
   const theme = useTheme();
   const bg = selected ? (tone === 'danger' ? theme.danger : color ?? theme.primary) : theme.card;
-  const fg = selected ? '#FFFFFF' : theme.textMuted;
+  const fg = selected
+    ? color
+      ? '#FFFFFF'
+      : tone === 'danger'
+        ? theme.mode === 'dark' ? theme.primaryDeep : '#FFFFFF'
+        : theme.onPrimary
+    : theme.textMuted;
   return (
     <PressableScale
       onPress={onPress}

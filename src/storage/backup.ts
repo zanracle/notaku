@@ -3,6 +3,9 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 import { getDb } from '@/db';
 import { dumpAll, type Expense, type ExpenseItem, type Wallet } from '@/db/queries';
+import { normalizeBackupTemplate } from '@/lib/templates';
+import { MAX_AMOUNT } from '@/lib/defaults';
+import { brandStampBytes, restoreBrandStamp } from './images';
 
 const FOLDER = 'backups';
 
@@ -33,6 +36,9 @@ export async function createBackup(): Promise<BackupResult> {
     }
   }
 
+  const brandStamp = await brandStampBytes();
+  if (brandStamp) files['brand/stamp.png'] = brandStamp;
+
   const zipped = zipSync(files, { level: 6 });
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).replace('T', '-');
   const fileName = `notaku-${stamp}.zip`;
@@ -55,6 +61,7 @@ type BackupData = {
   expenses?: Expense[];
   items?: ExpenseItem[];
   settings?: Record<string, string>;
+  templates?: unknown[];
 };
 
 export type RestoreResult = {
@@ -62,6 +69,8 @@ export type RestoreResult = {
   expensesAdded: number;
   photosRestored: number;
   skipped: number;
+  brandStampRestored: boolean;
+  templatesAdded: number;
 };
 
 /**
@@ -108,6 +117,7 @@ export async function restoreBackup(zipUri: string): Promise<RestoreResult> {
   let expensesAdded = 0;
   let photosRestored = 0;
   let skipped = 0;
+  let templatesAdded = 0;
 
   const knownWallets = new Set(
     (await db.getAllAsync<{ id: string }>('SELECT id FROM wallets')).map((row) => row.id),
@@ -115,6 +125,7 @@ export async function restoreBackup(zipUri: string): Promise<RestoreResult> {
 
   const receipts = new Directory(Paths.document, 'receipts');
   if (!receipts.exists) receipts.create({ idempotent: true, intermediates: true });
+  const brandStamp = unzipped['brand/stamp.png'];
 
   await db.withExclusiveTransactionAsync(async (txn) => {
     for (const wallet of wallets) {
@@ -136,6 +147,36 @@ export async function restoreBackup(zipUri: string): Promise<RestoreResult> {
       );
       if (result.changes > 0) walletsAdded += 1;
       knownWallets.add(wallet.id);
+    }
+
+    for (const rawTemplate of Array.isArray(data.templates) ? data.templates : []) {
+      const template = normalizeBackupTemplate(rawTemplate);
+      if (!template || !knownWallets.has(template.walletId)) {
+        skipped += 1;
+        continue;
+      }
+      const result = await txn.runAsync(
+        `INSERT OR IGNORE INTO templates (id, name, merchant, amount, subtotal, tax, tax_rate, category,
+          wallet_id, payment_method, note, items_json, sort_order, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          template.id,
+          template.name.trim().slice(0, 80),
+          (template.merchant || template.name).trim().slice(0, 120),
+          template.amount,
+          template.subtotal == null ? null : Math.max(0, Math.min(MAX_AMOUNT, Math.round(template.subtotal))),
+          Math.max(0, Math.min(MAX_AMOUNT, Math.round(template.tax ?? 0))),
+          template.taxRate === 10 || template.taxRate === 12 ? template.taxRate : 0,
+          template.category?.trim().slice(0, 60) || 'Lain-lain',
+          template.walletId,
+          template.paymentMethod?.trim().slice(0, 50) || null,
+          template.note?.trim().slice(0, 500) || null,
+          JSON.stringify(template.items),
+          template.sortOrder,
+          template.createdAt || now,
+        ],
+      );
+      if (result.changes > 0) templatesAdded += 1;
     }
 
     for (const expense of data.expenses ?? []) {
@@ -212,10 +253,11 @@ export async function restoreBackup(zipUri: string): Promise<RestoreResult> {
     }
   });
 
-  return { walletsAdded, expensesAdded, photosRestored, skipped };
+  const brandStampRestored = brandStamp ? await restoreBrandStamp(brandStamp) : false;
+
+  return { walletsAdded, expensesAdded, photosRestored, skipped, brandStampRestored, templatesAdded };
 }
 
 export function backupFileName(): string {
   return `notaku-${new Date().toISOString().slice(0, 10)}.zip`;
 }
-

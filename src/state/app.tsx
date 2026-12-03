@@ -9,8 +9,9 @@ import { getSettings, setSetting } from '@/db/queries';
 import { readCategories, readCategoryDefs, type CategoryDef } from '@/lib/defaults';
 import { setMoneyMasked } from '@/lib/money';
 import { sweepOrphanFiles } from '@/storage/images';
-import { space, useTheme } from '@/theme';
+import { AppThemeProvider, space, useTheme } from '@/theme';
 import { AppButton, Txt } from '@/ui/components';
+import { MotionProvider } from '@/ui/motion';
 
 type AppState = {
   ready: boolean;
@@ -94,17 +95,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [ready, fatal, settings, set, load],
   );
 
-  if (fatal) return <FatalScreen message={fatal} />;
-  if (!ready) {
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator />
-      </View>
-    );
-  }
-  if (locked) return <LockScreen onUnlock={() => setLocked(false)} />;
-
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppThemeProvider preference={settings.theme_mode || 'dark'}>
+      <MotionProvider>
+        {fatal ? (
+          <FatalScreen message={fatal} />
+        ) : !ready ? (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator />
+          </View>
+        ) : locked ? (
+          <LockScreen onUnlock={() => setLocked(false)} />
+        ) : (
+          <AppContext.Provider value={value}>{children}</AppContext.Provider>
+        )}
+      </MotionProvider>
+    </AppThemeProvider>
+  );
 }
 
 function FatalScreen({ message }: { message: string }) {

@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 
-import { MIGRATIONS } from './schema';
+import { MIGRATIONS, SCHEMA_VERSION } from './schema';
 
 function freshDb() {
   const db = new DatabaseSync(':memory:');
@@ -98,5 +98,39 @@ describe('migrasi v3', () => {
     const rows = db.prepare('SELECT * FROM templates').all();
     expect(rows).toHaveLength(1);
     expect(rows[0].amount).toBe(25000);
+  });
+});
+
+describe('migrasi v5 template lengkap', () => {
+  it('menambah kolom template dan menjaga template lama', () => {
+    const db = freshDb();
+    for (const migration of MIGRATIONS.slice(1, 3)) {
+      for (const statement of migration) db.exec(statement);
+    }
+    db.prepare(
+      "INSERT INTO wallets (id, name, created_at, updated_at) VALUES ('w1', 'Harian', 'now', 'now')",
+    ).run();
+    db.prepare(
+      "INSERT INTO templates (id, name, amount, category, wallet_id, sort_order, created_at) VALUES ('t1', 'Kopi', 25000, 'Makan', 'w1', 0, 'now')",
+    ).run();
+
+    for (const statement of MIGRATIONS[4]) db.exec(statement);
+
+    const old = db.prepare('SELECT * FROM templates WHERE id = ?').get('t1');
+    expect(SCHEMA_VERSION).toBe(5);
+    expect(old.merchant).toBe('Kopi');
+    expect(old.items_json).toBe('[]');
+    expect(old.tax_rate).toBe(0);
+    expect(old.subtotal).toBe(25000);
+
+    db.prepare(
+      `INSERT INTO templates (id, name, merchant, amount, subtotal, tax, tax_rate, category, wallet_id,
+        payment_method, note, items_json, sort_order, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'now')`,
+    ).run('t2', 'Kopi kantor', 'Kopi Pagi', 55000, 50000, 5000, 10, 'Makan', 'w1', 'QRIS', 'Less sugar', '[{"name":"Latte","qty":2,"price":25000}]');
+    const full = db.prepare('SELECT * FROM templates WHERE id = ?').get('t2');
+    expect(full.merchant).toBe('Kopi Pagi');
+    expect(full.payment_method).toBe('QRIS');
+    expect(JSON.parse(full.items_json)[0].name).toBe('Latte');
   });
 });

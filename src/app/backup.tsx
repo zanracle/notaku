@@ -77,7 +77,8 @@ export default function BackupScreen() {
             await loadTrash();
             showAlert(
               'Restore selesai',
-              `${result.walletsAdded} dompet, ${result.expensesAdded} catatan, ${result.photosRestored} foto ditambahkan.` +
+              `${result.walletsAdded} dompet, ${result.expensesAdded} catatan, ${result.templatesAdded} template, ${result.photosRestored} foto ditambahkan.` +
+                (result.brandStampRestored ? '\nStempel identitas dipulihkan.' : '') +
                 (result.skipped > 0 ? `\n${result.skipped} baris dilewati.` : ''),
             );
           } catch (error) {
@@ -117,7 +118,7 @@ export default function BackupScreen() {
           {settings.last_backup_at ? new Date(settings.last_backup_at).toLocaleString('id-ID') : 'Belum pernah'}
         </Txt>
         <Txt variant="small" color={theme.textMuted}>
-          Satu file ZIP berisi semua catatan, item, pengaturan, dan foto struk.
+          Satu file ZIP berisi catatan, item, template, pengaturan, foto struk, dan gambar stempel custom.
         </Txt>
         <AppButton
           title="Buat backup"
@@ -207,4 +208,3 @@ export default function BackupScreen() {
     </Screen>
   );
 }
-

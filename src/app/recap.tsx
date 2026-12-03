@@ -1,17 +1,19 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter , useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import { ShareSummary } from '@/components/share-summary';
 import { dailyTotals, listExpenses, totals, totalsByCategory, type CategoryTotal } from '@/db/queries';
 import { addDays, formatDateID, todayISO } from '@/lib/dates';
 import { formatRupiah } from '@/lib/money';
 import { useApp } from '@/state/app';
+import { normalizeStampColor, normalizeStampShape, parseSignaturePaths } from '@/lib/brand';
+import { brandStampUri } from '@/storage/images';
 import { radii, space, useTheme } from '@/theme';
 import { AppButton, Card, PressableScale, Screen, ScreenHeader, Txt } from '@/ui/components';
 import { CategoryIcon } from '@/ui/category-icon';
+import { StampMark } from '@/ui/stamp';
 
 function weekStart(iso: string): string {
   const date = new Date(`${iso}T12:00:00`);
@@ -22,7 +24,7 @@ function weekStart(iso: string): string {
 export default function RecapScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { categoryDefs } = useApp();
+  const { categoryDefs, settings } = useApp();
   const [total, setTotal] = useState(0);
   const [count, setCount] = useState(0);
   const [cats, setCats] = useState<CategoryTotal[]>([]);
@@ -64,20 +66,16 @@ export default function RecapScreen() {
 
   return (
     <Screen edges={['top']}>
-      <ScreenHeader title="Rekap minggu ini" subtitle={`${formatDateID(from)} – ${formatDateID(to)}`} onBack={() => router.back()} />
+      <ScreenHeader title="Tutup Buku" subtitle={`${formatDateID(from)} – ${formatDateID(to)}`} onBack={() => router.back()} />
 
-      <LinearGradient
-        colors={theme.gradientHero}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ borderRadius: radii.xxl, padding: space.xl, gap: space.sm }}>
-        <Txt variant="label" color="#9DBDB2">
-          Total minggu ini
+      <View style={{ backgroundColor: theme.card, borderRadius: radii.xl, padding: space.xl, gap: space.sm, borderWidth: 1, borderColor: theme.border, borderLeftWidth: 4, borderLeftColor: theme.accent }}>
+        <Txt variant="label" color={theme.textMuted}>
+          TOTAL MINGGU INI
         </Txt>
-        <Txt variant="display" color="#FFFFFF" style={{ letterSpacing: -0.8 }}>
+        <Txt variant="display" color={theme.text} style={{ letterSpacing: -0.8 }}>
           {formatRupiah(total)}
         </Txt>
-        <Txt variant="small" color="#9DBDB2">
+        <Txt variant="small" color={theme.textMuted}>
           {count} catatan · {cats.length} kategori
         </Txt>
         {streak > 0 ? (
@@ -88,7 +86,8 @@ export default function RecapScreen() {
             </Txt>
           </View>
         ) : null}
-      </LinearGradient>
+        <StampMark label="TUTUP BUKU" tone="accent" haptic={false} />
+      </View>
 
       <Card style={{ gap: space.md }}>
         <Txt variant="label" color={theme.textMuted}>
@@ -175,6 +174,12 @@ export default function RecapScreen() {
         total={total}
         count={count}
         categories={cats.slice(0, 3).map((row) => ({ label: row.category, value: row.total }))}
+        signaturePaths={parseSignaturePaths(settings.signature_paths)}
+        signatureName={settings.nama}
+        stampLabel={settings.stamp_label || 'TUTUP BUKU'}
+        stampShape={normalizeStampShape(settings.stamp_shape)}
+        stampColor={normalizeStampColor(settings.stamp_color)}
+        stampImageUri={brandStampUri()}
       />
     </Screen>
   );
