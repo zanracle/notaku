@@ -87,6 +87,7 @@ function TabBar({ state }: { state: any }) {
           alignItems: 'center',
           justifyContent: 'center',
           zIndex: 2,
+          boxShadow: '0 8px 20px rgba(14, 124, 95, 0.36)',
         }}>
         <Ionicons name="camera" size={26} color="#FFFFFF" />
       </Pressable>
@@ -100,6 +101,7 @@ function TabBar({ state }: { state: any }) {
           paddingBottom: Math.max(insets.bottom, 10),
           paddingTop: 8,
           paddingHorizontal: space.sm,
+          boxShadow: theme.shadow,
         }}>
         <TabItem name="index" focused={activeName === 'index'} />
         <TabItem name="report" focused={activeName === 'report'} />

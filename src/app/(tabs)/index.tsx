@@ -297,29 +297,42 @@ export default function HomeScreen() {
       <PressableScale onPress={() => router.push('/(tabs)/report')} haptic="light">
         <View
           style={{
-            backgroundColor: theme.card,
-            borderRadius: radii.xl,
+            backgroundColor: theme.mode === 'dark' ? '#131D18' : theme.primaryDeep,
+            borderRadius: radii.xxl,
             padding: space.xl,
             gap: space.sm,
             overflow: 'hidden',
             borderWidth: 1,
-            borderColor: theme.border,
-            borderLeftWidth: 4,
-            borderLeftColor: theme.accent,
+            borderColor: theme.mode === 'dark' ? 'rgba(120,196,160,0.22)' : 'rgba(255,255,255,0.10)',
+            boxShadow: theme.shadow,
           }}>
+          <View
+            style={{
+              position: 'absolute',
+              right: -32,
+              top: -36,
+              width: 140,
+              height: 140,
+              borderRadius: 70,
+              backgroundColor: 'rgba(217,138,69,0.12)',
+            }}
+          />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
             <View style={{ flex: 1, gap: space.sm }}>
-              <Txt variant="label" color={theme.textMuted}>
-                TOTAL KELUAR · HALAMAN 01
-              </Txt>
-              <AnimatedMoney value={month.total} color={theme.text} style={{ fontSize: 27, fontWeight: '800', letterSpacing: -0.7 }} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: theme.accent }} />
+                <Txt variant="label" color="#9DBDB2">
+                  TOTAL KELUAR · HALAMAN 01
+                </Txt>
+              </View>
+              <AnimatedMoney value={month.total} color="#F7F1E5" style={{ fontSize: 28, fontWeight: '800', letterSpacing: -0.7 }} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
-                <View style={{ backgroundColor: theme.cardAlt, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
-                  <Txt variant="small" color={theme.text} style={{ fontWeight: '700' }}>
+                <View style={{ backgroundColor: 'rgba(255,255,255,0.12)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 }}>
+                  <Txt variant="small" color="#F7F1E5" style={{ fontWeight: '700' }}>
                     {month.count} struk
                   </Txt>
                 </View>
-                <Txt variant="small" color={theme.textMuted}>
+                <Txt variant="small" color="#9DBDB2">
                   rata-rata {formatRupiahCompact(month.count ? Math.round(month.total / month.count) : 0)}
                 </Txt>
               </View>
@@ -327,12 +340,12 @@ export default function HomeScreen() {
             {target > 0 ? (
               <View style={{ width: 68, height: 68, alignItems: 'center', justifyContent: 'center' }}>
                 <Svg width={68} height={68} style={{ position: 'absolute' }}>
-                  <Circle cx={34} cy={34} r={RING_R} stroke={theme.border} strokeWidth={6} fill="none" />
+                  <Circle cx={34} cy={34} r={RING_R} stroke="rgba(255,255,255,0.16)" strokeWidth={6} fill="none" />
                   <AnimatedCircle
                     cx={34}
                     cy={34}
                     r={RING_R}
-                    stroke={ratio > 1 ? theme.danger : theme.accent}
+                    stroke={ratio > 1 ? '#F58B6B' : theme.accent}
                     strokeWidth={6}
                     strokeLinecap="round"
                     strokeDasharray={[RING_C, RING_C]}
@@ -341,7 +354,7 @@ export default function HomeScreen() {
                     transform="rotate(-90 34 34)"
                   />
                 </Svg>
-                <Txt style={{ fontSize: 13, fontWeight: '800', color: theme.text }}>{Math.round(ratio * 100)}%</Txt>
+                <Txt style={{ fontSize: 13, fontWeight: '800', color: '#FFFFFF' }}>{Math.round(ratio * 100)}%</Txt>
               </View>
             ) : null}
           </View>
@@ -354,23 +367,23 @@ export default function HomeScreen() {
                     width: '100%',
                     height: Math.max(5, Math.round((bar.total / maxDaily) * 34)),
                     borderRadius: 4,
-                    backgroundColor: index === 6 ? theme.accent : theme.cardAlt,
+                    backgroundColor: index === 6 ? theme.accent : 'rgba(255,255,255,0.18)',
                   }}
                 />
               </View>
             ))}
           </View>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
+            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
               {formatDayMonth(bars[0].date)}
             </Txt>
-            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
+            <Txt variant="small" color={theme.accent} style={{ fontSize: 10, fontWeight: '700' }}>
               Hari ini
             </Txt>
           </View>
 
           {target > 0 ? (
-            <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10 }}>
+            <Txt variant="small" color="#9DBDB2" style={{ fontSize: 10 }}>
               {formatRupiah(Math.max(0, target - month.total))} sisa dari target bulan ini
             </Txt>
           ) : null}
@@ -381,25 +394,41 @@ export default function HomeScreen() {
         <PressableScale
           onPress={() => router.push('/capture')}
           haptic="medium"
-          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden' }}>
+          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden', boxShadow: theme.shadow }}>
           <View
-            style={{ backgroundColor: theme.primary, padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+            style={{ backgroundColor: theme.primary, padding: space.lg, minHeight: 126, justifyContent: 'space-between', overflow: 'hidden' }}>
             <View
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 14,
-                backgroundColor: 'rgba(255,255,255,0.18)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Ionicons name="camera" size={20} color={theme.onPrimary} />
+                position: 'absolute',
+                right: -18,
+                top: -18,
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                backgroundColor: 'rgba(255,255,255,0.10)',
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 14,
+                  backgroundColor: 'rgba(255,255,255,0.20)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Ionicons name="camera" size={20} color={theme.onPrimary} />
+              </View>
+              <View style={{ backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill }}>
+                <Txt style={{ fontSize: 9, fontWeight: '800', color: theme.onPrimary, letterSpacing: 0.6 }}>OCR · AI</Txt>
+              </View>
             </View>
             <View style={{ gap: 2 }}>
               <Txt variant="section" color={theme.onPrimary}>
                 Foto struk
               </Txt>
-              <Txt variant="small" color={theme.onPrimary}>
+              <Txt variant="small" color={theme.onPrimary} style={{ opacity: 0.86 }}>
                 Dibaca otomatis
               </Txt>
             </View>
@@ -409,25 +438,41 @@ export default function HomeScreen() {
         <PressableScale
           onPress={() => router.push('/review')}
           haptic="medium"
-          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden' }}>
+          style={{ flex: 1, borderRadius: radii.xl, overflow: 'hidden', boxShadow: theme.shadow }}>
           <View
-            style={{ backgroundColor: theme.accent, padding: space.lg, minHeight: 124, justifyContent: 'space-between' }}>
+            style={{ backgroundColor: theme.accent, padding: space.lg, minHeight: 126, justifyContent: 'space-between', overflow: 'hidden' }}>
             <View
               style={{
-                width: 40,
-                height: 40,
-                borderRadius: 14,
-                backgroundColor: 'rgba(7,35,28,0.14)',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Ionicons name="create" size={20} color={theme.primaryDeep} />
+                position: 'absolute',
+                right: -18,
+                top: -18,
+                width: 72,
+                height: 72,
+                borderRadius: 36,
+                backgroundColor: 'rgba(7,35,28,0.08)',
+              }}
+            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 14,
+                  backgroundColor: 'rgba(7,35,28,0.14)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                <Ionicons name="create" size={20} color={theme.primaryDeep} />
+              </View>
+              <View style={{ backgroundColor: 'rgba(7,35,28,0.12)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: radii.pill }}>
+                <Txt style={{ fontSize: 9, fontWeight: '800', color: theme.primaryDeep, letterSpacing: 0.6 }}>CEPAT</Txt>
+              </View>
             </View>
             <View style={{ gap: 2 }}>
               <Txt variant="section" color={theme.primaryDeep}>
                 Input manual
               </Txt>
-              <Txt variant="small" color={theme.primaryDeep}>
+              <Txt variant="small" color={theme.primaryDeep} style={{ opacity: 0.82 }}>
                 Isi sendiri
               </Txt>
             </View>
@@ -478,28 +523,36 @@ export default function HomeScreen() {
                 onPress={() => router.push({ pathname: '/wallet/[id]', params: { id: wallet.id } })}
                 haptic="light"
                 style={{
-                  width: 160,
+                  width: 166,
                   backgroundColor: theme.card,
                   borderWidth: 1,
                   borderColor: theme.border,
                   borderRadius: radii.xl,
-                  padding: space.lg,
-                  gap: 6,
+                  overflow: 'hidden',
+                  boxShadow: theme.shadow,
                 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: wallet.color }} />
-                  <Txt variant="small" style={{ fontWeight: '700' }} numberOfLines={1}>
-                    {wallet.name}
+                <View style={{ height: 4, backgroundColor: wallet.color }} />
+                <View style={{ padding: space.lg, paddingTop: space.md, gap: 6 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                    <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: wallet.color }} />
+                    <Txt variant="small" style={{ fontWeight: '700', flex: 1 }} numberOfLines={1}>
+                      {wallet.name}
+                    </Txt>
+                    {share > 0 ? (
+                      <Txt variant="small" color={theme.textMuted} style={{ fontSize: 10, fontWeight: '700' }}>
+                        {share}%
+                      </Txt>
+                    ) : null}
+                  </View>
+                  <Txt variant="amount" style={{ fontSize: 17 }}>
+                    {formatRupiah(stat.total)}
                   </Txt>
-                </View>
-                <Txt variant="amount" style={{ fontSize: 17 }}>
-                  {formatRupiah(stat.total)}
-                </Txt>
-                <Txt variant="small" color={theme.textMuted} style={{ fontSize: 11 }}>
-                  {stat.count} struk bulan ini
-                </Txt>
-                <View style={{ height: 5, borderRadius: 3, backgroundColor: theme.cardAlt, marginTop: 6 }}>
-                  <View style={{ width: `${share}%`, height: 5, borderRadius: 3, backgroundColor: wallet.color }} />
+                  <Txt variant="small" color={theme.textMuted} style={{ fontSize: 11 }}>
+                    {stat.count} struk bulan ini
+                  </Txt>
+                  <View style={{ height: 5, borderRadius: 3, backgroundColor: theme.cardAlt, marginTop: 4 }}>
+                    <View style={{ width: `${share}%`, height: 5, borderRadius: 3, backgroundColor: wallet.color }} />
+                  </View>
                 </View>
               </PressableScale>
             );

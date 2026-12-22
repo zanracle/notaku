@@ -53,12 +53,13 @@ export function ExpenseRow({
         </View>
       )}
 
-      <View style={{ flex: 1, gap: 1 }}>
+      <View style={{ flex: 1, gap: 2 }}>
         <Txt variant="body" numberOfLines={1} style={{ fontWeight: '600' }}>
           {expense.merchant}
         </Txt>
         <Txt variant="small" color={theme.textMuted} numberOfLines={1}>
-          {subtitle ?? `${formatDateID(expense.date)} · ${expense.category}`}
+          {subtitle ??
+            `${formatDateID(expense.date)} · ${expense.category}${expense.paymentMethod ? ` · ${expense.paymentMethod}` : ''}`}
         </Txt>
       </View>
 
